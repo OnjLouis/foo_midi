@@ -254,7 +254,7 @@ namespace ExternalMIDI
             OutputDevices Choices;
             for (size_t Index = 0; Index < DeviceControls.size(); ++Index)
             {
-                const auto Combo = GetDlgItem(DeviceControls[Index]);
+                auto Combo = GetDlgItem(DeviceControls[Index]);
                 const auto Selection = static_cast<size_t>(Combo.SendMessage(CB_GETCURSEL));
                 if (Selection >= _Choices[Index].size())
                 {

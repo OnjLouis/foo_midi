@@ -111,17 +111,16 @@ namespace ExternalMIDI
                         Stale = false;
                         if (Song && !State.Paused)
                         {
-                            const auto Open = [&](uint8_t Index, const std::wstring & Name)
+                            const auto Count = Song->RequiredOutputs();
+                            for (size_t Index = 0; Index < Count && !Cancelled(); ++Index)
                             {
                                 Outputs[Index] = std::make_unique<Port>();
-                                try { Outputs[Index]->Open(Name); }
+                                try { Outputs[Index]->Open(Song->Devices[Index]); }
                                 catch (const std::exception & Error)
                                 {
-                                    throw std::runtime_error(std::string(Index == 0 ? "Primary output: " : "Secondary output: ") + Error.what());
+                                    throw std::runtime_error(std::string(OutputLabels[Index]) + " output: " + Error.what());
                                 }
-                            };
-                            if (!Cancelled()) Open(0, Song->Device);
-                            if (!Cancelled() && Song->UsesSecondary()) Open(1, Song->SecondaryDevice);
+                            }
                             if (!Cancelled())
                             {
                                 // Do not send even startup cleanup until every required device is open.

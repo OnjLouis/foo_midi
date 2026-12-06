@@ -8,6 +8,7 @@
 #include <sdk/play_callback.h>
 #include <sdk/playback_control.h>
 #include <sdk/popup_message.h>
+#include <pfc/string-conv-lite.h>
 #include <chrono>
 #include <condition_variable>
 #include <deque>
@@ -182,13 +183,35 @@ namespace ExternalMIDI
     };
     static initquit_factory_t<Lifetime> LifetimeFactory;
 
+    static const std::array<cfg_var_modern::cfg_string *, OutputCount> DeviceSettings = {
+        &CfgExternalMIDIDevice, &CfgExternalMIDISecondaryDevice,
+        &CfgExternalMIDITertiaryDevice, &CfgExternalMIDIFourthDevice
+    };
+
+    OutputDevices LoadOutputDevices()
+    {
+        OutputDevices Devices;
+        for (size_t Index = 0; Index < Devices.size(); ++Index)
+            Devices[Index] = pfc::stringcvt::string_wide_from_utf8(DeviceSettings[Index]->get()).get_ptr();
+        return Devices;
+    }
+
+    void SaveOutputDevices(const OutputDevices & Devices)
+    {
+        for (size_t Index = 0; Index < Devices.size(); ++Index)
+            *DeviceSettings[Index] = pfc::stringcvt::string_utf8_from_wide(Devices[Index].c_str()).get_ptr();
+    }
+
+    static constexpr std::array<int, OutputCount> DeviceControls = {
+        IDC_EXTERNAL_MIDI_DEVICE, IDC_EXTERNAL_MIDI_SECONDARY, IDC_EXTERNAL_MIDI_TERTIARY, IDC_EXTERNAL_MIDI_FOURTH
+    };
+
     class DeviceDialog : public CDialogImpl<DeviceDialog>
     {
     public:
         enum { IDD = IDD_EXTERNAL_MIDI };
-        DeviceDialog(const std::wstring & Primary, const std::wstring & Secondary, bool AdaptGS) :
-            Selected{Primary, Secondary}, SplitGS(AdaptGS) { }
-        std::array<std::wstring, OutputCount> Selected;
+        DeviceDialog(const OutputDevices & Devices, bool AdaptGS) : Selected(Devices), SplitGS(AdaptGS) { }
+        OutputDevices Selected;
         bool SplitGS;
         BEGIN_MSG_MAP(DeviceDialog)
             MESSAGE_HANDLER(WM_INITDIALOG, Init)
@@ -200,8 +223,8 @@ namespace ExternalMIDI
         LRESULT Init(UINT, WPARAM, LPARAM, BOOL &)
         {
             const auto Devices = EnumerateDevices();
-            Populate(IDC_EXTERNAL_MIDI_DEVICE, 0, Devices);
-            Populate(IDC_EXTERNAL_MIDI_SECONDARY, 1, Devices);
+            for (size_t Index = 0; Index < DeviceControls.size(); ++Index)
+                Populate(DeviceControls[Index], Index, Devices);
             CheckDlgButton(IDC_EXTERNAL_MIDI_SPLIT_GS, SplitGS ? BST_CHECKED : BST_UNCHECKED);
             CenterWindow(GetParent());
             return TRUE;
@@ -219,7 +242,7 @@ namespace ExternalMIDI
                 Choices.push_back(Name);
                 if (Name == Selected[Port]) Selection = Index;
             };
-            if (Port == 1) Add(L"", L"None");
+            if (Port != 0) Add(L"", L"None");
             for (const auto & Item : Devices) Add(Item.Name, Item.Name);
             if (Selection == CB_ERR && !Selected[Port].empty())
                 Add(Selected[Port], Selected[Port] + L" (unavailable)");
@@ -228,19 +251,27 @@ namespace ExternalMIDI
 
         LRESULT Accept(WORD, WORD, HWND, BOOL &)
         {
-            const auto Primary = static_cast<size_t>(GetDlgItem(IDC_EXTERNAL_MIDI_DEVICE).SendMessage(CB_GETCURSEL));
-            const auto Secondary = static_cast<size_t>(GetDlgItem(IDC_EXTERNAL_MIDI_SECONDARY).SendMessage(CB_GETCURSEL));
-            if (Primary >= _Choices[0].size() || Secondary >= _Choices[1].size())
+            OutputDevices Choices;
+            for (size_t Index = 0; Index < DeviceControls.size(); ++Index)
             {
-                ::MessageBoxW(m_hWnd, L"Select a primary MIDI output and a secondary output or None.", L"MIDI output", MB_OK | MB_ICONINFORMATION);
-                return 0;
+                const auto Combo = GetDlgItem(DeviceControls[Index]);
+                const auto Selection = static_cast<size_t>(Combo.SendMessage(CB_GETCURSEL));
+                if (Selection >= _Choices[Index].size())
+                {
+                    ::MessageBoxW(m_hWnd, L"Select a primary MIDI output. For the other outputs, select a device or None.", L"MIDI output", MB_OK | MB_ICONINFORMATION);
+                    Combo.SetFocus();
+                    return 0;
+                }
+                const auto & Name = _Choices[Index][Selection];
+                if (!Name.empty() && std::find(Choices.begin(), Choices.begin() + Index, Name) != Choices.begin() + Index)
+                {
+                    ::MessageBoxW(m_hWnd, L"Select a different MIDI device for each output you use.", L"MIDI output", MB_OK | MB_ICONINFORMATION);
+                    Combo.SetFocus();
+                    return 0;
+                }
+                Choices[Index] = Name;
             }
-            if (_Choices[0][Primary] == _Choices[1][Secondary])
-            {
-                ::MessageBoxW(m_hWnd, L"Primary and secondary MIDI outputs must be different.", L"MIDI output", MB_OK | MB_ICONINFORMATION);
-                return 0;
-            }
-            Selected = {_Choices[0][Primary], _Choices[1][Secondary]};
+            Selected = std::move(Choices);
             SplitGS = IsDlgButtonChecked(IDC_EXTERNAL_MIDI_SPLIT_GS) == BST_CHECKED;
             EndDialog(IDOK);
             return 0;
@@ -249,12 +280,11 @@ namespace ExternalMIDI
         std::array<std::vector<std::wstring>, OutputCount> _Choices;
     };
 
-    bool Configure(HWND Parent, std::wstring & Primary, std::wstring & Secondary, bool & SplitGS)
+    bool Configure(HWND Parent, OutputDevices & Devices, bool & SplitGS)
     {
-        DeviceDialog Dialog(Primary, Secondary, SplitGS);
+        DeviceDialog Dialog(Devices, SplitGS);
         if (Dialog.DoModal(Parent) != IDOK) return false;
-        Primary = std::move(Dialog.Selected[0]);
-        Secondary = std::move(Dialog.Selected[1]);
+        Devices = std::move(Dialog.Selected);
         SplitGS = Dialog.SplitGS;
         return true;
     }

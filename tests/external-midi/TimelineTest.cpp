@@ -13,7 +13,7 @@ int main()
 {
     try
     {
-        Sequence Song { "test.mid", 0, L"Test output", 3, {
+        Sequence Song { "test.mid", 0, {L"Test output"}, 3, {
             {0, 0x000041B0, {}},
             {0, 0x000001B0, {}},
             {0, 0x000005C0, {}},
@@ -49,7 +49,7 @@ int main()
         Player.DispatchThrough(0, Send);
         Check(Sent.size() == 4, "cancel leaves cursor at unsent event");
 
-        Sequence SustainSong { "pedal.mid", 0, L"Test output", 3, {
+        Sequence SustainSong { "pedal.mid", 0, {L"Test output"}, 3, {
             {0, 0x007F40B0, {}}, {0, 0x00643C90, {}}, {1, 0x00003C80, {}}, {2, 0x000040B0, {}}
         }};
         Timeline Pedal(SustainSong);
@@ -60,7 +60,7 @@ int main()
         Timeline Reset(SustainSong);
         Check(Reset.Seek(1.5).size() == 2, "reset clears chased active notes");
 
-        Sequence Dual { "dual.mid", 0, L"Primary", 3, {
+        Sequence Dual { "dual.mid", 0, {L"Primary", L"Secondary"}, 3, {
             {0, 0x000005C0, {}, 8},
             {0, 0x00643C90, {}, 8},
             {0, 0x00000AC0, {}, 3},
@@ -68,7 +68,7 @@ int main()
             {0, 0x00503C90, {}, 3},
             {1, 0x00003C80, {}, 3},
             {1, 0, {0xF0, 0x7E, 0x7F, 9, 1, 0xF7}, 8}
-        }, L"Secondary" };
+        } };
         Dual.RoutePorts();
         Dual.Validate();
         Check(Dual.Events[0].Port == 1 && Dual.Events[2].Port == 0, "ports map by logical number, not event order");
@@ -84,19 +84,43 @@ int main()
             try { Candidate.Validate(); } catch (const std::runtime_error &) { return true; }
             return false;
         };
-        Dual.SecondaryDevice.clear();
+        Dual.Devices[1].clear();
         Check(Rejects(Dual), "dual-port song requires a secondary device");
-        Dual.SecondaryDevice = Dual.Device;
+        Dual.Devices[1] = Dual.Devices[0];
         Check(Rejects(Dual), "dual-port song must not merge channels into one device");
-        Dual.Events.push_back({2, 0x00643C90, {}, 2});
+        auto Four = Song;
+        Four.Devices = {L"Port A", L"Port B", L"Port C", L"Port D"};
+        Four.Events = {
+            {0, 0x00644390, {}, 19},
+            {0, 0x00644090, {}, 2},
+            {0, 0x00644290, {}, 11},
+            {0, 0x00644190, {}, 6}
+        };
+        Four.RoutePorts();
+        Four.Validate();
+        Check(Four.RequiredOutputs() == 4 && Four.Events[0].Port == 3 && Four.Events[1].Port == 0 &&
+            Four.Events[2].Port == 2 && Four.Events[3].Port == 1,
+            "four sparse ports map independently in ascending logical order");
+        Four.Devices[3].clear();
+        Check(Rejects(Four), "a four-port song requires the fourth device");
+        Four.Devices[3] = Four.Devices[1];
+        Check(Rejects(Four), "nonadjacent duplicate devices are rejected");
+        Four.Devices[3].clear();
+        Four.Events.pop_back();
+        Four.RoutePorts();
+        Four.Validate();
+        Check(Four.RequiredOutputs() == 3, "three-port file needs only its first three devices");
+        auto TooManyPorts = Four;
+        TooManyPorts.Events.push_back({1, 0x00644090, {}, 7});
+        TooManyPorts.Events.push_back({1, 0x00644090, {}, 9});
         bool TooMany = false;
-        try { Dual.RoutePorts(); } catch (const std::runtime_error &) { TooMany = true; }
-        Check(TooMany, "a third used port is not folded into another device");
+        try { TooManyPorts.RoutePorts(); } catch (const std::runtime_error &) { TooMany = true; }
+        Check(TooMany, "a fifth used port is rejected");
         auto Single = Song;
         for (auto & Item : Single.Events) Item.Port = 9;
         Single.RoutePorts();
         Single.Validate();
-        Check(!Single.UsesSecondary() && Single.Events[0].Port == 0,
+        Check(Single.RequiredOutputs() == 1 && Single.Events[0].Port == 0,
             "a single nonzero logical port keeps using the primary device");
 
         const std::vector<uint8_t> Mode {0xF0,0x41,0x10,0x42,0x12,0,0,0x7F,0,1,0xF7};
@@ -107,11 +131,11 @@ int main()
         auto Bad = Alternate;
         Bad[9] = 0;
         const std::vector<uint8_t> Unknown {0xF0,0x43,0x10,0x4C,0,0,0x7E,0,0xF7};
-        Sequence Roland { "roland.mid", 0, L"Primary", 4, {
+        Sequence Roland { "roland.mid", 0, {L"Primary", L"Secondary"}, 4, {
             {0,0,Mode,0}, {0.1,0,Chorus,0}, {0.2,0,Alternate,0},
             {0.3,0,Local,0}, {0.4,0,Bad,0}, {0.5,0,Unknown,0},
             {1,0x00643C90,{},0}, {1,0x00643C90,{},2}
-        }, L"Secondary" };
+        } };
         auto Raw = Roland;
         Raw.RoutePorts();
         Check(Raw.Events.size() == 8 && Raw.Events[0].SysEx == Mode &&
@@ -130,11 +154,25 @@ int main()
             Roland.Events[6].Port == 0 && Roland.Events[6].SysEx == Bad &&
             Roland.Events[7].Port == 0 && Roland.Events[7].SysEx == Unknown,
             "local writes, invalid checksums and non-GS messages do not leak across ports");
-        Sequence SoloGS { "solo.mid", 0, L"Primary", 1, {{0,0,Mode,1}}, L"Secondary" };
+        Sequence SoloGS { "solo.mid", 0, {L"Primary", L"Secondary"}, 1, {{0,0,Mode,1}} };
         SoloGS.RoutePorts({0,1}, true);
         Check(SoloGS.Events.size() == 1 && SoloGS.Events[0].Port == 0 && SoloGS.Events[0].SysEx == Mode,
             "split mode does not rewrite single-port files");
 
+        Sequence Reordered { "four.mid", 0, {L"Port A", L"Port B", L"Port C", L"Port D"}, 3, {
+            {0, 0, Mode, 0},
+            {0, 0, Unknown, 2},
+            {0, 0, Chorus, 3},
+            {0, 0, Alternate, 1}
+        } };
+        Reordered.RoutePorts({3,1,0,2}, true);
+        Reordered.Validate();
+        Check(Reordered.Events.size() == 4 &&
+            Reordered.Events[0].Port == 3 && Reordered.Events[0].SysEx == Mode &&
+            Reordered.Events[1].Port == 0 && Reordered.Events[1].SysEx == Unknown &&
+            Reordered.Events[2].Port == 2 && Reordered.Events[2].SysEx == Chorus &&
+            Reordered.Events[3].Port == 1 && Reordered.Events[3].SysEx == Alternate,
+            "four-output routing follows source port numbers and leaves GS and XG SysEx intact");
         Clock Time;
         Check(!Time.IsFresh(0), "clock starts inactive");
         Time.Update(5, 10);
@@ -144,7 +182,7 @@ int main()
         Time.Update(std::numeric_limits<double>::quiet_NaN(), 10);
         Check(!Time.IsFresh(10), "invalid position rejected");
         bool Rejected = false;
-        Song.Device.clear();
+        Song.Devices[0].clear();
         try { Song.Validate(); } catch (...) { Rejected = true; }
         Check(Rejected, "no default MIDI mapper fallback");
         std::cout << "External MIDI timeline regressions passed\n";

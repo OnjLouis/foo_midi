@@ -333,8 +333,7 @@ void InputDecoder::decode_initialize(unsigned subSongIndex, unsigned flags, abor
         auto Song = std::make_shared<ExternalMIDI::Sequence>();
         Song->Path = _ExternalPath;
         Song->Subsong = subSongIndex;
-        Song->Device = pfc::stringcvt::string_wide_from_utf8(CfgExternalMIDIDevice.get()).get_ptr();
-        Song->SecondaryDevice = pfc::stringcvt::string_wide_from_utf8(CfgExternalMIDISecondaryDevice.get()).get_ptr();
+        Song->Devices = ExternalMIDI::LoadOutputDevices();
         Song->Duration = static_cast<double>(_Container.GetDuration(subSongIndex, true)) / 1000.0 +
             std::clamp(static_cast<int>(CfgDecayTime.get()), 0, 60000) / 1000.0;
         std::vector<midi::message_t> Stream;

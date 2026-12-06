@@ -12,7 +12,7 @@ static std::vector<double> SentAt;
 static std::vector<std::wstring> Closed;
 static unsigned Opens = 0, Closes = 0, Silences = 0;
 static bool FailOpen = false, BlockDump = false, InDump = false;
-static bool FailSecondary = false;
+static std::wstring Unavailable;
 
 static void Check(bool Value, const char * Name)
 {
@@ -32,7 +32,7 @@ public:
     void Open(const std::wstring & Name)
     {
         std::lock_guard<std::mutex> Lock(Mutex);
-        if (FailOpen || (FailSecondary && Name == L"Secondary"))
+        if (FailOpen || Name == Unavailable)
             throw std::runtime_error("Mock port unavailable");
         _Name = Name;
         _Open = true;
@@ -90,9 +90,9 @@ int main()
 {
     try
     {
-        const auto Song = std::make_shared<Sequence>(Sequence{"test.mid", 0, L"Test port", 10, {
+        const auto Song = std::make_shared<Sequence>(Sequence{"test.mid", 0, {L"Test port", L"Secondary"}, 10, {
             {0, 0x000005C0, {}}, {0, 0x00643C90, {}}, {5, 0x00003C80, {}}
-        }, L"Secondary"});
+        }});
         Worker<RecordingPort> Player;
         Worker<RecordingPort>::Request State{Song, 1, Now() - 1, false, 1};
         Player.Update(State);
@@ -135,7 +135,7 @@ int main()
             Check(Messages.back().Message == 0x000005C0, "seek beyond note-off does not resurrect note");
             Count = Messages.size();
         }
-        State.Song = std::make_shared<Sequence>(Sequence{"next.mid", 0, L"Other port", 2, {
+        State.Song = std::make_shared<Sequence>(Sequence{"next.mid", 0, {L"Other port"}, 2, {
             {0, 0x00000CC0, {}}, {0, 0x00644090, {}}
         }});
         State.Position = 0;
@@ -154,7 +154,7 @@ int main()
             BlockDump = true;
         }
         Worker<RecordingPort> DumpPlayer;
-        Worker<RecordingPort>::Request Dump{std::make_shared<Sequence>(Sequence{"dump.mid", 0, L"Test port", 2, {
+        Worker<RecordingPort>::Request Dump{std::make_shared<Sequence>(Sequence{"dump.mid", 0, {L"Test port"}, 2, {
             {0, 0, {0xF0, 0x7E, 0x7F, 9, 1, 0xF7}}, {0, 0x00644390, {}}
         }}), 0, Now(), false, 1};
         DumpPlayer.Update(Dump);
@@ -189,7 +189,7 @@ int main()
         Check(Error.first == 42 && Error.second == "Primary output: Mock port unavailable", "error belongs to exact transport generation");
         ErrorPlayer.Stop();
 
-        auto DualSong = std::make_shared<Sequence>(Sequence{"dual.mid", 0, L"Primary", 8, {
+        auto DualSong = std::make_shared<Sequence>(Sequence{"dual.mid", 0, {L"Primary", L"Secondary"}, 8, {
             {0, 0x000005C0, {}, 0},
             {0, 0, {0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0, 0x7F, 0, 0x41, 0xF7}, 1, true},
             {0, 0x00000CC0, {}, 1},
@@ -197,7 +197,7 @@ int main()
             {0, 0x00443C90, {}, 1},
             {4, 0x00003C80, {}, 0},
             {5, 0x00003C80, {}, 1}
-        }, L"Secondary"});
+        }});
         DualSong->Validate();
         Worker<RecordingPort> DualPlayer;
         unsigned Before;
@@ -245,7 +245,7 @@ int main()
         unsigned SilenceBefore;
         {
             std::lock_guard<std::mutex> Lock(Mutex);
-            FailSecondary = true;
+            Unavailable = L"Secondary";
             Count = Messages.size();
             Before = Closes;
             SilenceBefore = Silences;
@@ -261,6 +261,69 @@ int main()
             "second-device failure identifies which output failed");
         Check(Opens == Closes && Messages.size() == Count && Silences == SilenceBefore,
             "missing secondary aborts without sending on primary or leaking a handle");
+        auto FourSong = std::make_shared<Sequence>(Sequence{
+            "four.mid", 0, {L"Primary", L"Secondary", L"Tertiary", L"Fourth"}, 8, {}
+        });
+        for (uint8_t Output = 0; Output < 4; ++Output)
+            for (uint32_t Channel = 0; Channel < 16; ++Channel)
+                FourSong->Events.push_back({0, 0x00643C90 | Channel, {}, Output});
+        for (uint8_t Output = 0; Output < 4; ++Output)
+            FourSong->Events.push_back({1, 0x00003C80, {}, Output});
+        FourSong->Validate();
+        Worker<RecordingPort> FourPlayer;
+        {
+            std::lock_guard<std::mutex> Lock(Mutex);
+            Unavailable.clear();
+            Count = Messages.size();
+            Before = Closes;
+        }
+        Worker<RecordingPort>::Request FourState{FourSong, 0, Now(), false, 1};
+        FourPlayer.Update(FourState);
+        Wait([&] { return Messages.size() >= Count + 64; });
+        {
+            std::lock_guard<std::mutex> Lock(Mutex);
+            for (size_t Index = 0; Index < 64; ++Index)
+                Check(Destinations[Count + Index] == FourSong->Devices[Index / 16] &&
+                    (Messages[Count + Index].Message & 0xF) == Index % 16,
+                    "all 64 channels reach their own hardware destination");
+            Count = Messages.size();
+        }
+        FourState.Paused = true;
+        ++FourState.Epoch;
+        FourPlayer.Update(FourState);
+        Wait([&] { return Closes >= Before + 4; });
+        FourState.Paused = false;
+        FourState.Position = 0.5;
+        FourState.Updated = Now();
+        ++FourState.Epoch;
+        FourPlayer.Update(FourState);
+        Wait([&] { return Messages.size() >= Count + 64; });
+        {
+            std::lock_guard<std::mutex> Lock(Mutex);
+            Check(Destinations[Count + 63] == L"Fourth" && Messages[Count + 63].Message == 0x00643C9F,
+                "seek chases channel 16 on the fourth output");
+        }
+        FourPlayer.Stop();
+
+        Worker<RecordingPort> MissingFourth;
+        {
+            std::lock_guard<std::mutex> Lock(Mutex);
+            Unavailable = L"Fourth";
+            Count = Messages.size();
+            Before = Closes;
+            SilenceBefore = Silences;
+        }
+        FourState.Position = 0;
+        FourState.Updated = Now();
+        ++FourState.Epoch;
+        MissingFourth.Update(FourState);
+        Wait([&] { return Closes >= Before + 3; });
+        MissingFourth.Stop();
+        Error = MissingFourth.TakeError();
+        Check(Error.first == FourState.Epoch && Error.second == "Fourth output: Mock port unavailable",
+            "fourth-device failure identifies the missing output");
+        Check(Opens == Closes && Closes == Before + 3 && Messages.size() == Count && Silences == SilenceBefore,
+            "failure opening the fourth output releases the other three without sending MIDI");
         std::cout << "External MIDI worker lifecycle regressions passed (recording sink only)\n";
         return 0;
     }

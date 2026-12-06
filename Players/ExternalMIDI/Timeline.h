@@ -12,7 +12,9 @@
 
 namespace ExternalMIDI
 {
-    constexpr uint8_t OutputCount = 2;
+    constexpr size_t OutputCount = 4;
+    using OutputDevices = std::array<std::wstring, OutputCount>;
+    constexpr std::array<const char *, OutputCount> OutputLabels = {"Primary", "Secondary", "Tertiary", "Fourth"};
     constexpr size_t MaxSequenceBytes = 64 * 1024 * 1024;
     constexpr double GSResetSettleSeconds = 0.050;
 
@@ -72,31 +74,40 @@ namespace ExternalMIDI
     {
         std::string Path;
         unsigned Subsong = 0;
-        std::wstring Device;
+        OutputDevices Devices{};
         double Duration = 0;
         std::vector<Event> Events;
-        std::wstring SecondaryDevice;
 
         // The parser supplies logical port indices. Compress only the used
         // indices, so a single-port subsong always uses the primary device.
         void RoutePorts(const std::vector<uint8_t> & ParserPorts = {}, bool SplitGS = false)
         {
-            constexpr int Unused = -1;
-            int First = Unused, Second = Unused;
-            for (const auto & Item : Events)
-            {
-                if (Item.Port == First || Item.Port == Second) continue;
-                if (First == Unused) First = Item.Port;
-                else if (Second == Unused) Second = Item.Port;
-                else throw std::runtime_error("This file uses more than two MIDI ports. No messages were sent.");
-            }
-            if (Second != Unused && Second < First) std::swap(First, Second);
-            for (auto & Item : Events) Item.Port = Item.Port == Second ? 1 : 0;
-            if (!SplitGS || Second == Unused) return;
+            constexpr uint8_t Unused = UINT8_MAX;
+            std::array<uint8_t, UINT8_MAX + 1> Mapping;
+            Mapping.fill(Unused);
+            for (const auto & Item : Events) Mapping[Item.Port] = 0;
 
-            const auto Raw = [&](int Index) { return Index < static_cast<int>(ParserPorts.size()) ? ParserPorts[Index] : Index; };
-            const bool HasRolandAB = (Raw(First) == 0 && Raw(Second) == 1) ||
-                (Raw(First) == 1 && Raw(Second) == 0);
+            std::array<uint8_t, OutputCount> Used{};
+            uint8_t Count = 0;
+            for (size_t Index = 0; Index < Mapping.size(); ++Index)
+            {
+                if (Mapping[Index] == Unused) continue;
+                if (Count == OutputCount)
+                    throw std::runtime_error("This file uses more than four MIDI ports. No messages were sent.");
+                Used[Count++] = static_cast<uint8_t>(Index);
+            }
+            const auto Raw = [&](uint8_t Index) { return Index < ParserPorts.size() ? ParserPorts[Index] : Index; };
+            // Keep the established one- and two-output order. Match the file's
+            // port numbers for larger setups even if their tracks are reordered.
+            if (Count > 2)
+                std::sort(Used.begin(), Used.begin() + Count, [&](uint8_t A, uint8_t B) { return Raw(A) < Raw(B); });
+            for (uint8_t Index = 0; Index < Count; ++Index) Mapping[Used[Index]] = Index;
+            for (auto & Item : Events) Item.Port = Mapping[Item.Port];
+
+            // The GS adapter describes an A/B split between two separate synths.
+            if (!SplitGS || Count != 2) return;
+            const uint8_t First = Raw(Used[0]), Second = Raw(Used[1]);
+            const bool HasRolandAB = (First == 0 && Second == 1) || (First == 1 && Second == 0);
             std::vector<Event> Routed;
             Routed.reserve(Events.size());
             size_t Bytes = 0;
@@ -126,26 +137,32 @@ namespace ExternalMIDI
             Events = std::move(Routed);
         }
 
-        bool UsesSecondary() const noexcept
+        size_t RequiredOutputs() const noexcept
         {
-            return std::any_of(Events.begin(), Events.end(), [](const Event & Item) { return Item.Port == 1; });
+            size_t Count = 1;
+            for (const auto & Item : Events)
+                Count = std::max(Count, static_cast<size_t>(Item.Port) + 1);
+            return Count;
         }
 
         void Validate() const
         {
-            if (Device.empty())
-                throw std::runtime_error("Select a primary MIDI output with Configure first.");
-            if (UsesSecondary() && SecondaryDevice.empty())
-                throw std::runtime_error("This file uses two MIDI ports. Select a secondary MIDI output with Configure. No messages were sent.");
-            if (UsesSecondary() && SecondaryDevice == Device)
-                throw std::runtime_error("Primary and secondary MIDI outputs must be different.");
+            const auto Count = RequiredOutputs();
+            if (Count > Devices.size())
+                throw std::runtime_error("Invalid external MIDI output index.");
+            for (size_t Index = 0; Index < Count; ++Index)
+            {
+                if (Devices[Index].empty())
+                    throw std::runtime_error(std::string("Select the ") + OutputLabels[Index] +
+                        " MIDI output with Configure. No messages were sent.");
+                if (std::find(Devices.begin(), Devices.begin() + Index, Devices[Index]) != Devices.begin() + Index)
+                    throw std::runtime_error("Required MIDI outputs must be different. No messages were sent.");
+            }
             if (!std::isfinite(Duration) || Duration < 0)
                 throw std::runtime_error("Invalid external MIDI duration.");
             double Previous = 0;
             for (const auto & Item : Events)
             {
-                if (Item.Port >= OutputCount)
-                    throw std::runtime_error("Invalid external MIDI output index.");
                 if (!std::isfinite(Item.Seconds) || Item.Seconds < Previous || Item.Seconds > Duration)
                     throw std::runtime_error("Invalid external MIDI event time.");
                 Previous = Item.Seconds;

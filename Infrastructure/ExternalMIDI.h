@@ -6,5 +6,7 @@
 namespace ExternalMIDI
 {
     void Register(std::shared_ptr<const Sequence> Song);
-    bool Configure(HWND Parent, std::wstring & Primary, std::wstring & Secondary, bool & SplitGS);
+    OutputDevices LoadOutputDevices();
+    void SaveOutputDevices(const OutputDevices & Devices);
+    bool Configure(HWND Parent, OutputDevices & Devices, bool & SplitGS);
 }

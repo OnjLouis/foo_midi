@@ -219,8 +219,7 @@ private:
 
     std::vector<installed_player_t> _InstalledPlayers;
     installed_player_t _SelectedPlayer;
-    std::wstring _ExternalDevice;
-    std::wstring _ExternalSecondaryDevice;
+    ExternalMIDI::OutputDevices _ExternalDevices;
     bool _ExternalSplitGS = false;
 
     static const int _SampleRates[];
@@ -290,8 +289,7 @@ t_uint32 RootDialog::get_state()
 /// </summary>
 void RootDialog::apply()
 {
-    CfgExternalMIDIDevice = pfc::stringcvt::string_utf8_from_wide(_ExternalDevice.c_str()).get_ptr();
-    CfgExternalMIDISecondaryDevice = pfc::stringcvt::string_utf8_from_wide(_ExternalSecondaryDevice.c_str()).get_ptr();
+    ExternalMIDI::SaveOutputDevices(_ExternalDevices);
     CfgExternalMIDISplitGS = _ExternalSplitGS;
     // Player Type
     {
@@ -394,8 +392,7 @@ void RootDialog::apply()
 /// </summary>
 void RootDialog::reset()
 {
-    _ExternalDevice.clear();
-    _ExternalSecondaryDevice.clear();
+    _ExternalDevices = {};
     _ExternalSplitGS = false;
     _SelectedPlayer = installed_player_t("", PlayerType::Default, "", (size_t) -1, (size_t) -1);
 
@@ -504,8 +501,7 @@ BOOL RootDialog::OnInitDialog(CWindow, LPARAM)
     #pragma endregion
 
     _SelectedPlayer = installed_player_t("", (PlayerType) CfgPlayerType.get(), CfgPlugInFilePath.get().c_str(), (size_t) CfgCLAPIndex, (size_t) -1);
-    _ExternalDevice = pfc::stringcvt::string_wide_from_utf8(CfgExternalMIDIDevice.get()).get_ptr();
-    _ExternalSecondaryDevice = pfc::stringcvt::string_wide_from_utf8(CfgExternalMIDISecondaryDevice.get()).get_ptr();
+    _ExternalDevices = ExternalMIDI::LoadOutputDevices();
     _ExternalSplitGS = CfgExternalMIDISplitGS.get();
 
     #pragma region VSTi Players
@@ -780,7 +776,7 @@ void RootDialog::OnButtonConfig(UINT, int, CWindow)
     switch (_SelectedPlayer.Type)
     {
         case PlayerType::MCI:
-            ExternalMIDI::Configure(m_hWnd, _ExternalDevice, _ExternalSecondaryDevice, _ExternalSplitGS);
+            ExternalMIDI::Configure(m_hWnd, _ExternalDevices, _ExternalSplitGS);
             break;
 
         case PlayerType::VSTi:
@@ -912,8 +908,7 @@ void RootDialog::OnPlayerTypeChange(UINT, int, CWindow w)
 /// </summary>
 bool RootDialog::HasChanged()
 {
-    if (_ExternalDevice != pfc::stringcvt::string_wide_from_utf8(CfgExternalMIDIDevice.get()).get_ptr() ||
-        _ExternalSecondaryDevice != pfc::stringcvt::string_wide_from_utf8(CfgExternalMIDISecondaryDevice.get()).get_ptr() ||
+    if (_ExternalDevices != ExternalMIDI::LoadOutputDevices() ||
         _ExternalSplitGS != CfgExternalMIDISplitGS.get())
         return true;
     // Player Type

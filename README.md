@@ -5,21 +5,24 @@
 
 **MIDI output (external device)** plays through Windows MIDI ports from the
 Foobar playlist. In MIDI Player preferences, choose that player and open
-Configure. Select a primary output and, for two-port files, a different
-secondary output. Apply and restart the track. A single-port file still uses
-only the primary output.
+Configure. Select a different Windows MIDI device for each output you need:
+Primary (Alt+P), Secondary (Alt+S), Tertiary (Alt+T), and Fourth (Alt+F).
+Leave unused outputs at None. Apply and restart the track. A single-port file
+uses only the primary output.
 External output uses the playback clock rather than decoder prefetch and supports
 ordered SysEx, pause/resume, seeking and track-change note cleanup. Live Sound
 Canvas tests included SysEx-heavy Roland demos and transport changes.
 
-External output supports up to two logical MIDI ports and plays a single pass plus the
-configured decay time. It does not render audio into Foobar or use its audio
+External output supports up to four file ports, with 16 channels per port.
+With three or four ports, outputs follow the used file port numbers from
+lowest to highest. One- and two-port files keep their existing routing.
+External output plays a single pass plus the configured decay time. It does not render audio into Foobar or use its audio
 volume/effects, internal MIDI loops or software-synth flavor/MU-map overrides.
 Conversion and ReplayGain require a software player. A missing or ambiguous
 output fails rather than falling back to another device. SysEx goes unmodified
-to its assigned port unless **Adapt Roland GS for separate synths** is enabled.
-That option copies recognized shared GS settings and redirects alternate-group
-GS writes when splitting a Sound Canvas file across two compatible synths. Seeking restarts held
+to its assigned port. For two-port files, **Adapt Roland GS for separate synths**
+can copy recognized shared GS settings and redirect alternate-group writes.
+Files with three or four ports send the original SysEx bytes. Seeking restarts held
 notes and can replay large state dumps; it is not sample-accurate audio seeking.
 
 This community fork adds multi-port routing for Yamaha and Roland MIDI files,

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../PortSysEx.h"
+#include "../MUVoiceMap.h"
 
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@ namespace ExternalMIDI
     using OutputDevices = std::array<std::wstring, OutputCount>;
     constexpr std::array<const char *, OutputCount> OutputLabels = {"Primary", "Secondary", "Tertiary", "Fourth"};
     constexpr size_t MaxSequenceBytes = 64 * 1024 * 1024;
-    constexpr double GSResetSettleSeconds = 0.050;
+    constexpr double ResetSettleSeconds = 0.050;
 
     struct Event
     {
@@ -69,6 +69,25 @@ namespace ExternalMIDI
         const bool EQ = Middle == 2 && End <= 3;
         return Common || Effects || EQ ? GSRouting::Shared : GSRouting::Local;
     }
+
+    enum class StartupFlavor { File, GM, GM2, SC55, SC88, SC88Pro, SC8820, XG };
+
+    struct StartupSettings
+    {
+        StartupFlavor Flavor = StartupFlavor::File;
+        MUVoiceMap::Mode Map = MUVoiceMap::Mode::None;
+
+        static StartupFlavor FlavorFromConfig(int64_t Value) noexcept
+        {
+            return Value >= 0 && Value <= static_cast<int64_t>(StartupFlavor::XG)
+                ? static_cast<StartupFlavor>(Value) : StartupFlavor::File;
+        }
+
+        bool operator!=(const StartupSettings & Other) const noexcept
+        {
+            return Flavor != Other.Flavor || Map != Other.Map;
+        }
+    };
 
     struct Sequence
     {
@@ -135,6 +154,77 @@ namespace ExternalMIDI
                 }
             }
             Events = std::move(Routed);
+        }
+
+        void AddStartup(StartupFlavor Flavor, MUVoiceMap::Mode Map)
+        {
+            const auto * MapMessage = MUVoiceMap::Message(Map);
+            if (Flavor == StartupFlavor::File && !MapMessage) return;
+
+            const bool GS = Flavor >= StartupFlavor::SC55 && Flavor <= StartupFlavor::SC8820;
+            std::vector<uint8_t> Reset;
+            switch (Flavor)
+            {
+                case StartupFlavor::File: break;
+                case StartupFlavor::GM: Reset = {0xF0, 0x7E, 0x7F, 9, 1, 0xF7}; break;
+                case StartupFlavor::GM2: Reset = {0xF0, 0x7E, 0x7F, 9, 3, 0xF7}; break;
+                case StartupFlavor::XG: Reset = {0xF0, 0x43, 0x10, 0x4C, 0, 0, 0x7E, 0, 0xF7}; break;
+                case StartupFlavor::SC55:
+                case StartupFlavor::SC88:
+                case StartupFlavor::SC88Pro:
+                case StartupFlavor::SC8820:
+                    Reset = {0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0, 0x7F, 0, 0x41, 0xF7};
+                    break;
+            }
+
+            const auto Ports = RequiredOutputs();
+            std::vector<Event> Initialized;
+            Initialized.reserve(Events.size());
+            size_t Bytes = 0;
+            const auto Append = [&](Event Item)
+            {
+                Bytes += sizeof(Item) + Item.SysEx.size();
+                if (Bytes > MaxSequenceBytes)
+                    throw std::runtime_error("This file exceeds the external MIDI sequence size limit after startup setup.");
+                Initialized.push_back(std::move(Item));
+            };
+
+            // Send resets first so the hardware can settle in parallel across outputs.
+            if (!Reset.empty())
+                for (uint8_t Port = 0; Port < Ports; ++Port)
+                    Append({0, 0, Reset, Port, true});
+
+            if (GS)
+            {
+                const auto Number = static_cast<uint8_t>(static_cast<int>(Flavor) - static_cast<int>(StartupFlavor::SC55) + 1);
+                constexpr uint8_t PartAddresses[] = {0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48,
+                    0x49, 0x40, 0x4A, 0x4B, 0x4C, 0x4D, 0x4E, 0x4F};
+                for (uint8_t Port = 0; Port < Ports; ++Port)
+                    for (auto Part : PartAddresses)
+                    {
+                        // GS Tone Map-0 Number for this part.
+                        std::vector<uint8_t> Data{0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, Part, 1, Number, 0, 0xF7};
+                        Data[9] = PortSysEx::GSChecksum(Data.data() + 5, 4);
+                        Append({0, 0, std::move(Data), Port});
+                    }
+            }
+            if (MapMessage)
+                for (uint8_t Port = 0; Port < Ports; ++Port)
+                    Append({0, 0, {MapMessage->begin(), MapMessage->end()}, Port});
+
+            // A file reset can reset the MU map. Preserve the file packet and
+            // any explicit map that follows it.
+            for (auto & Item : Events)
+            {
+                const bool ReapplyMap = MapMessage && MUVoiceMap::IsSystemReset(Item.SysEx);
+                const auto Seconds = Item.Seconds;
+                const auto Port = Item.Port;
+                if (ReapplyMap) Item.SettleAfterSend = true;
+                Append(std::move(Item));
+                if (ReapplyMap)
+                    Append({Seconds, 0, {MapMessage->begin(), MapMessage->end()}, Port});
+            }
+            Events = std::move(Initialized);
         }
 
         size_t RequiredOutputs() const noexcept

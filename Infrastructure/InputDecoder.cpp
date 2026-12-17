@@ -367,6 +367,8 @@ void InputDecoder::decode_initialize(unsigned subSongIndex, unsigned flags, abor
         try
         {
             Song->RoutePorts(Ports, CfgExternalMIDISplitGS.get());
+            const auto Startup = ExternalMIDI::LoadStartupSettings();
+            Song->AddStartup(Startup.Flavor, Startup.Map);
             ExternalMIDI::Register(Song);
         }
         catch (const std::exception & Error) { throw pfc::exception(Error.what()); }

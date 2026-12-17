@@ -409,6 +409,8 @@ For an explanation of the loop settings refer to [Looping](#looping).
 
 You can force a player to start playback using a particular *flavor* of MIDI. The term groups the common MIDI specifications and particular model specific configurations.
 
+For hardware MIDI playback in the Multi-Port Community Build, choose **MIDI output (external device)** and open **Configure**. Use **Startup flavor** (Alt+L) and **MU map** (Alt+M) there. The hardware choices are stored separately and both default to **Do not send (use MIDI file)**. See the [external MIDI guide](Multi-Port-Community-Build.html#external-midi) for routing and reset behavior.
+
 > [!Note]
 > MIDI files may contain SysEx messages that overrule the flavor you specify.
 

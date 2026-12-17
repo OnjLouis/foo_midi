@@ -216,7 +216,7 @@ int main()
                 Messages[Count + 1].SysEx == DualSong->Events[1].SysEx &&
                 Destinations[Count + 3] == L"Primary" && Destinations[Count + 4] == L"Secondary",
                 "both outputs receive their own note and unmodified SysEx events in order");
-            Check(SentAt[Count + 2] - SentAt[Count + 1] >= GSResetSettleSeconds,
+            Check(SentAt[Count + 2] - SentAt[Count + 1] >= ResetSettleSeconds,
                 "shared GS reset leaves the receiving synth time to initialize before the next event");
         }
         Dual.Paused = true;
@@ -304,6 +304,38 @@ int main()
                 "seek chases channel 16 on the fourth output");
         }
         FourPlayer.Stop();
+
+        auto StartupSong = std::make_shared<Sequence>(*FourSong);
+        StartupSong->AddStartup(StartupFlavor::XG, MUVoiceMap::Mode::Basic);
+        StartupSong->Validate();
+        Worker<RecordingPort> SetupPlayer;
+        {
+            std::lock_guard<std::mutex> Lock(Mutex);
+            Count = Messages.size();
+        }
+        FourState.Song = StartupSong;
+        FourState.Position = 0;
+        FourState.Updated = Now();
+        ++FourState.Epoch;
+        SetupPlayer.Update(FourState);
+        Wait([&] { return Messages.size() >= Count + 72; });
+        {
+            std::lock_guard<std::mutex> Lock(Mutex);
+            for (size_t Port = 0; Port < OutputCount; ++Port)
+            {
+                const size_t Reset = Count + Port;
+                const size_t Map = Count + OutputCount + Port;
+                const size_t Note = Count + 2 * OutputCount + Port * 16;
+                Check(MUVoiceMap::IsSystemReset(Messages[Reset].SysEx) && Messages[Map].SysEx ==
+                    std::vector<uint8_t>(MUVoiceMap::BasicMessage.begin(), MUVoiceMap::BasicMessage.end()) &&
+                    Destinations[Reset] == FourSong->Devices[Port] && Destinations[Map] == Destinations[Reset] &&
+                    Destinations[Note] == Destinations[Reset] && Messages[Note].IsNote(),
+                    "hardware ports receive reset, map, then the file in that order");
+                Check(SentAt[Map] - SentAt[Reset] >= ResetSettleSeconds,
+                    "startup map waits for the hardware reset");
+            }
+        }
+        SetupPlayer.Stop();
 
         Worker<RecordingPort> MissingFourth;
         {

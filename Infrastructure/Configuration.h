@@ -154,6 +154,8 @@ extern cfg_var_modern::cfg_string   CfgExternalMIDISecondaryDevice;
 extern cfg_var_modern::cfg_string   CfgExternalMIDITertiaryDevice;
 extern cfg_var_modern::cfg_string   CfgExternalMIDIFourthDevice;
 extern cfg_var_modern::cfg_bool     CfgExternalMIDISplitGS;
+extern cfg_var_modern::cfg_int      CfgExternalMIDIStartupFlavor;
+extern cfg_var_modern::cfg_int      CfgExternalMIDIMUMap;
 extern cfg_var_modern::cfg_string   CfgPlugInFilePath;
 extern cfg_var_modern::cfg_int      CfgCLAPIndex;
 

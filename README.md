@@ -16,8 +16,14 @@ Canvas tests included SysEx-heavy Roland demos and transport changes.
 External output supports up to four file ports, with 16 channels per port.
 With three or four ports, outputs follow the used file port numbers from
 lowest to highest. One- and two-port files keep their existing routing.
-External output plays a single pass plus the configured decay time. It does not render audio into Foobar or use its audio
-volume/effects, internal MIDI loops or software-synth flavor/MU-map overrides.
+External output plays a single pass plus the configured decay time. It does
+not render audio into Foobar or use its audio volume, effects or internal MIDI
+loops. In external MIDI **Configure**, use **Startup flavor** (Alt+L) to send a
+GM, GM2, XG or Sound Canvas GS setup and **MU map** (Alt+M) to select Yamaha
+Basic or Native. These hardware settings are independent of the software
+player's settings and both default to sending no extra SysEx. Only outputs
+used by the song receive the setup. A later file reset can change the startup
+flavor, and an explicit map in the file can change the MU map.
 Conversion and ReplayGain require a software player. A missing or ambiguous
 output fails rather than falling back to another device. SysEx goes unmodified
 to its assigned port. For two-port files, **Adapt Roland GS for separate synths**
@@ -41,7 +47,7 @@ updates and limitations, or [technical notes](docs/Yamaha-MIDI-Ports.md).
 with the component version, player backend, plugin and reproducible MIDI case.
 Do not upload ROMs or other files you do not have permission to share.
 
-The optional **MU map** preference sends nothing (the default), MU80 / Basic,
+The optional software **MU map** preference sends nothing (the default), MU80 / Basic,
 or MU100 / Native. Starting with 3.2.3.10, it works with compatible CLAP
 instruments as well as VST. The map is independent of Flavor and applies at
 playback startup, after a backward seek resets the player, and after recognized

@@ -173,6 +173,78 @@ int main()
             Reordered.Events[2].Port == 2 && Reordered.Events[2].SysEx == Chorus &&
             Reordered.Events[3].Port == 1 && Reordered.Events[3].SysEx == Alternate,
             "four-output routing follows source port numbers and leaves GS and XG SysEx intact");
+        const std::vector<uint8_t> GM {0xF0, 0x7E, 0x7F, 9, 1, 0xF7};
+        const std::vector<uint8_t> GM2 {0xF0, 0x7E, 0x7F, 9, 3, 0xF7};
+        const std::vector<uint8_t> MUMap {0xF0, 0x43, 0x10, 0x49, 0, 0, 0x12, 1, 0xF7};
+        const std::vector<uint8_t> FileMap {0xF0, 0x43, 0x10, 0x49, 0, 0, 0x12, 0, 0xF7};
+        const Sequence Hardware { "startup.mid", 0, {L"A", L"B", L"C", L"D"}, 2, {
+            {0, 0, Unknown, 0}, {0, 0, FileMap, 0}, {0, 0x00643C90, {}, 0},
+            {1, 0, Unknown, 2}, {1, 0x00644090, {}, 2}, {1, 0x00644190, {}, 3}
+        } };
+        auto Initialized = Hardware;
+        Initialized.AddStartup(StartupFlavor::XG, MUVoiceMap::Mode::Native);
+        Initialized.Validate();
+        Check(Initialized.Events.size() == Hardware.Events.size() + 10,
+            "each used output receives XG and the MU map, plus map reapplication after file resets");
+        for (size_t Port = 0; Port < OutputCount; ++Port)
+        {
+            const auto & Reset = Initialized.Events[Port];
+            const auto & Map = Initialized.Events[OutputCount + Port];
+            Check(Reset.SysEx == Unknown && Reset.Port == Port && Reset.Seconds == 0 && Reset.SettleAfterSend,
+                "XG reset goes to each output with settle time");
+            Check(Map.SysEx == MUMap && Map.Port == Port && Map.Seconds == 0,
+                "all startup resets precede the MU map");
+        }
+        const auto & Events = Initialized.Events;
+        Check(Events[8].SysEx == Unknown && Events[9].SysEx == MUMap &&
+            Events[9].Port == 0 && Events[10].SysEx == FileMap && Events[11].Message == Hardware.Events[2].Message,
+            "file reset retains its bytes and later explicit map and note");
+        Check(Events[12].SysEx == Unknown && Events[13].SysEx == MUMap &&
+            Events[13].Seconds == 1 && Events[13].Port == 2 && Events[14].Message == Hardware.Events[4].Message,
+            "a mid-song reset reapplies the MU map only to its output");
+        const auto Chased = Timeline(Initialized).Seek(0.5);
+        Check(Chased.size() == 12 && Chased[0].SysEx == Unknown && Chased[10].SysEx == FileMap &&
+            Chased.back().IsNote(), "seek chases startup and file state before held notes");
+
+        Check(StartupSettings::FlavorFromConfig(-1) == StartupFlavor::File &&
+            StartupSettings::FlavorFromConfig(100) == StartupFlavor::File &&
+            StartupSettings::FlavorFromConfig(7) == StartupFlavor::XG,
+            "invalid stored flavor never sends setup and valid settings round trip");
+
+        const Sequence Solo { "single.mid", 0, {L"A", L"B"}, 1, {{0, 0x00643C90, {}, 0}} };
+        auto Setup = Solo;
+        Setup.AddStartup(StartupFlavor::File, MUVoiceMap::Mode::None);
+        Check(Setup.Events.size() == 1 && Setup.Events[0].Message == Solo.Events[0].Message,
+            "default hardware setup leaves the file alone");
+        Setup = Solo;
+        Setup.AddStartup(StartupFlavor::File, MUVoiceMap::Mode::Basic);
+        Check(Setup.Events.size() == 2 && Setup.Events[0].SysEx == FileMap && Setup.Events[0].Port == 0,
+            "MU Basic works independently without resetting the synth or using an idle port");
+        for (auto Flavor : {StartupFlavor::GM, StartupFlavor::GM2})
+        {
+            Setup = Solo;
+            Setup.AddStartup(Flavor, MUVoiceMap::Mode::None);
+            Check(Setup.Events.size() == 2 && Setup.Events[0].SysEx == (Flavor == StartupFlavor::GM ? GM : GM2),
+                "GM choices send only the selected reset");
+        }
+        uint8_t MapNumber = 0;
+        for (auto Flavor : {StartupFlavor::SC55, StartupFlavor::SC88, StartupFlavor::SC88Pro, StartupFlavor::SC8820})
+        {
+            ++MapNumber;
+            Setup = Solo;
+            Setup.AddStartup(Flavor, MUVoiceMap::Mode::None);
+            Check(Setup.Events.size() == 18 && Setup.Events[0].SysEx == ResetGS && Setup.Events.back().IsNote(),
+                "Sound Canvas setup sends GS reset, 16 part maps, then the file");
+            for (uint8_t Part = 0; Part < 16; ++Part)
+            {
+                const auto & Map = Setup.Events[1 + Part].SysEx;
+                const uint8_t Address = 0x40 + (Part == 9 ? 0 : Part < 9 ? Part + 1 : Part);
+                const uint8_t Checksum = (128 - ((0x40 + Address + 1 + MapNumber) & 0x7F)) & 0x7F;
+                Check(Map == std::vector<uint8_t>({0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, Address, 1, MapNumber, Checksum, 0xF7}),
+                    "each Sound Canvas map has the correct part address and checksum");
+            }
+        }
+
         Clock Time;
         Check(!Time.IsFresh(0), "clock starts inactive");
         Time.Update(5, 10);

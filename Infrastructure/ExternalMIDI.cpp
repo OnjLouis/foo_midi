@@ -202,6 +202,20 @@ namespace ExternalMIDI
             *DeviceSettings[Index] = pfc::stringcvt::string_utf8_from_wide(Devices[Index].c_str()).get_ptr();
     }
 
+    StartupSettings LoadStartupSettings()
+    {
+        return {
+            StartupSettings::FlavorFromConfig(CfgExternalMIDIStartupFlavor.get()),
+            MUVoiceMap::FromConfig(CfgExternalMIDIMUMap.get())
+        };
+    }
+
+    void SaveStartupSettings(const StartupSettings & Startup)
+    {
+        CfgExternalMIDIStartupFlavor = static_cast<int>(Startup.Flavor);
+        CfgExternalMIDIMUMap = static_cast<int>(Startup.Map);
+    }
+
     static constexpr std::array<int, OutputCount> DeviceControls = {
         IDC_EXTERNAL_MIDI_DEVICE, IDC_EXTERNAL_MIDI_SECONDARY, IDC_EXTERNAL_MIDI_TERTIARY, IDC_EXTERNAL_MIDI_FOURTH
     };
@@ -210,9 +224,11 @@ namespace ExternalMIDI
     {
     public:
         enum { IDD = IDD_EXTERNAL_MIDI };
-        DeviceDialog(const OutputDevices & Devices, bool AdaptGS) : Selected(Devices), SplitGS(AdaptGS) { }
+        DeviceDialog(const OutputDevices & Devices, bool AdaptGS, StartupSettings InitialStartup)
+            : Selected(Devices), SplitGS(AdaptGS), Startup(InitialStartup) { }
         OutputDevices Selected;
         bool SplitGS;
+        StartupSettings Startup;
         BEGIN_MSG_MAP(DeviceDialog)
             MESSAGE_HANDLER(WM_INITDIALOG, Init)
             COMMAND_ID_HANDLER(IDOK, Accept)
@@ -226,6 +242,13 @@ namespace ExternalMIDI
             for (size_t Index = 0; Index < DeviceControls.size(); ++Index)
                 Populate(DeviceControls[Index], Index, Devices);
             CheckDlgButton(IDC_EXTERNAL_MIDI_SPLIT_GS, SplitGS ? BST_CHECKED : BST_UNCHECKED);
+            for (const wchar_t * Flavor : {L"Do not send (use MIDI file)", L"GM", L"GM2", L"GS SC-55",
+                L"GS SC-88", L"GS SC-88 Pro", L"GS SC-8820", L"XG"})
+                SendDlgItemMessage(IDC_EXTERNAL_MIDI_FLAVOR, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(Flavor));
+            for (const wchar_t * Map : {L"Do not send (use MIDI file)", L"MU80 / Basic", L"MU100 / Native"})
+                SendDlgItemMessage(IDC_EXTERNAL_MIDI_MU_MAP, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(Map));
+            SendDlgItemMessage(IDC_EXTERNAL_MIDI_FLAVOR, CB_SETCURSEL, static_cast<WPARAM>(Startup.Flavor));
+            SendDlgItemMessage(IDC_EXTERNAL_MIDI_MU_MAP, CB_SETCURSEL, static_cast<WPARAM>(Startup.Map));
             CenterWindow(GetParent());
             return TRUE;
         }
@@ -273,6 +296,8 @@ namespace ExternalMIDI
             }
             Selected = std::move(Choices);
             SplitGS = IsDlgButtonChecked(IDC_EXTERNAL_MIDI_SPLIT_GS) == BST_CHECKED;
+            Startup.Flavor = StartupSettings::FlavorFromConfig(SendDlgItemMessage(IDC_EXTERNAL_MIDI_FLAVOR, CB_GETCURSEL));
+            Startup.Map = MUVoiceMap::FromConfig(SendDlgItemMessage(IDC_EXTERNAL_MIDI_MU_MAP, CB_GETCURSEL));
             EndDialog(IDOK);
             return 0;
         }
@@ -280,12 +305,13 @@ namespace ExternalMIDI
         std::array<std::vector<std::wstring>, OutputCount> _Choices;
     };
 
-    bool Configure(HWND Parent, OutputDevices & Devices, bool & SplitGS)
+    bool Configure(HWND Parent, OutputDevices & Devices, bool & SplitGS, StartupSettings & Startup)
     {
-        DeviceDialog Dialog(Devices, SplitGS);
+        DeviceDialog Dialog(Devices, SplitGS, Startup);
         if (Dialog.DoModal(Parent) != IDOK) return false;
         Devices = std::move(Dialog.Selected);
         SplitGS = Dialog.SplitGS;
+        Startup = Dialog.Startup;
         return true;
     }
 }

@@ -221,6 +221,7 @@ private:
     installed_player_t _SelectedPlayer;
     ExternalMIDI::OutputDevices _ExternalDevices;
     bool _ExternalSplitGS = false;
+    ExternalMIDI::StartupSettings _ExternalStartup;
 
     static const int _SampleRates[];
 
@@ -291,6 +292,7 @@ void RootDialog::apply()
 {
     ExternalMIDI::SaveOutputDevices(_ExternalDevices);
     CfgExternalMIDISplitGS = _ExternalSplitGS;
+    ExternalMIDI::SaveStartupSettings(_ExternalStartup);
     // Player Type
     {
         CfgPlayerType = (int) _SelectedPlayer.Type;
@@ -394,6 +396,7 @@ void RootDialog::reset()
 {
     _ExternalDevices = {};
     _ExternalSplitGS = false;
+    _ExternalStartup = {};
     _SelectedPlayer = installed_player_t("", PlayerType::Default, "", (size_t) -1, (size_t) -1);
 
     // Player Type
@@ -503,6 +506,7 @@ BOOL RootDialog::OnInitDialog(CWindow, LPARAM)
     _SelectedPlayer = installed_player_t("", (PlayerType) CfgPlayerType.get(), CfgPlugInFilePath.get().c_str(), (size_t) CfgCLAPIndex, (size_t) -1);
     _ExternalDevices = ExternalMIDI::LoadOutputDevices();
     _ExternalSplitGS = CfgExternalMIDISplitGS.get();
+    _ExternalStartup = ExternalMIDI::LoadStartupSettings();
 
     #pragma region VSTi Players
 
@@ -776,7 +780,7 @@ void RootDialog::OnButtonConfig(UINT, int, CWindow)
     switch (_SelectedPlayer.Type)
     {
         case PlayerType::MCI:
-            ExternalMIDI::Configure(m_hWnd, _ExternalDevices, _ExternalSplitGS);
+            ExternalMIDI::Configure(m_hWnd, _ExternalDevices, _ExternalSplitGS, _ExternalStartup);
             break;
 
         case PlayerType::VSTi:
@@ -909,7 +913,8 @@ void RootDialog::OnPlayerTypeChange(UINT, int, CWindow w)
 bool RootDialog::HasChanged()
 {
     if (_ExternalDevices != ExternalMIDI::LoadOutputDevices() ||
-        _ExternalSplitGS != CfgExternalMIDISplitGS.get())
+        _ExternalSplitGS != CfgExternalMIDISplitGS.get() ||
+        _ExternalStartup != ExternalMIDI::LoadStartupSettings())
         return true;
     // Player Type
     {

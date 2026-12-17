@@ -90,7 +90,7 @@ namespace ExternalMIDI
                         std::this_thread::sleep_for(std::chrono::milliseconds(1));
                     }
                     if (!Outputs[Item.Port]->Send(Item, Cancelled)) return false;
-                    if (Item.SettleAfterSend) Ready[Item.Port] = Now() + ResetSettleSeconds;
+                    if (Item.SettleAfterSend) Ready[Item.Port] = Now() + SysExSettleSeconds;
                     return true;
                 };
                 const auto Silence = [&]

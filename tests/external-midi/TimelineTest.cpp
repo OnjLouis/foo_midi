@@ -200,7 +200,7 @@ int main()
             Events[9].Port == 0 && Events[10].SysEx == FileMap && Events[11].Message == Hardware.Events[2].Message,
             "file reset retains its bytes and later explicit map and note");
         Check(Events[12].SysEx == Unknown && Events[13].SysEx == MUMap &&
-            Events[13].Seconds == 1 && Events[13].Port == 2 && Events[14].Message == Hardware.Events[4].Message,
+            Events[13].Seconds == 1 + ResetStartupSeconds && Events[13].Port == 2 && Events[14].Message == Hardware.Events[4].Message,
             "a mid-song reset reapplies the MU map only to its output");
         const auto Chased = Timeline(Initialized).Seek(0.5);
         Check(Chased.size() == 12 && Chased[0].SysEx == Unknown && Chased[10].SysEx == FileMap &&
@@ -233,14 +233,15 @@ int main()
             ++MapNumber;
             Setup = Solo;
             Setup.AddStartup(Flavor, MUVoiceMap::Mode::None);
-            Check(Setup.Events.size() == 18 && Setup.Events[0].SysEx == ResetGS && Setup.Events.back().IsNote(),
+            Check(Setup.Events.size() == 18 && Setup.Events[0].SysEx == ResetGS && Setup.Events.back().IsNote() &&
+                Setup.Events.back().Seconds == GSStartupSeconds && Setup.Duration == Solo.Duration + GSStartupSeconds,
                 "Sound Canvas setup sends GS reset, 16 part maps, then the file");
             for (uint8_t Part = 0; Part < 16; ++Part)
             {
                 const auto & Map = Setup.Events[1 + Part].SysEx;
                 const uint8_t Address = 0x40 + (Part == 9 ? 0 : Part < 9 ? Part + 1 : Part);
                 const uint8_t Checksum = (128 - ((0x40 + Address + 1 + MapNumber) & 0x7F)) & 0x7F;
-                Check(Map == std::vector<uint8_t>({0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, Address, 1, MapNumber, Checksum, 0xF7}),
+                Check(Setup.Events[1 + Part].SettleAfterSend && Map == std::vector<uint8_t>({0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, Address, 1, MapNumber, Checksum, 0xF7}),
                     "each Sound Canvas map has the correct part address and checksum");
             }
         }

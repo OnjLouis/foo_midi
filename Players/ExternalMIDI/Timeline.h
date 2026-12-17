@@ -16,7 +16,9 @@ namespace ExternalMIDI
     using OutputDevices = std::array<std::wstring, OutputCount>;
     constexpr std::array<const char *, OutputCount> OutputLabels = {"Primary", "Secondary", "Tertiary", "Fourth"};
     constexpr size_t MaxSequenceBytes = 64 * 1024 * 1024;
-    constexpr double ResetSettleSeconds = 0.050;
+    constexpr double SysExSettleSeconds = 0.050;
+    constexpr double GSStartupSeconds = 1.0;
+    constexpr double ResetStartupSeconds = 0.1;
 
     struct Event
     {
@@ -199,23 +201,26 @@ namespace ExternalMIDI
                 const auto Number = static_cast<uint8_t>(static_cast<int>(Flavor) - static_cast<int>(StartupFlavor::SC55) + 1);
                 constexpr uint8_t PartAddresses[] = {0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48,
                     0x49, 0x40, 0x4A, 0x4B, 0x4C, 0x4D, 0x4E, 0x4F};
-                for (uint8_t Port = 0; Port < Ports; ++Port)
-                    for (auto Part : PartAddresses)
-                    {
-                        // GS Tone Map-0 Number for this part.
-                        std::vector<uint8_t> Data{0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, Part, 1, Number, 0, 0xF7};
-                        Data[9] = PortSysEx::GSChecksum(Data.data() + 5, 4);
-                        Append({0, 0, std::move(Data), Port});
-                    }
+                for (auto Part : PartAddresses)
+                {
+                    // Pace consecutive Roland DT1 packets per output.
+                    std::vector<uint8_t> Data{0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, Part, 1, Number, 0, 0xF7};
+                    Data[9] = PortSysEx::GSChecksum(Data.data() + 5, 4);
+                    for (uint8_t Port = 0; Port < Ports; ++Port)
+                        Append({0, 0, Data, Port, true});
+                }
             }
             if (MapMessage)
                 for (uint8_t Port = 0; Port < Ports; ++Port)
                     Append({0, 0, {MapMessage->begin(), MapMessage->end()}, Port});
 
-            // A file reset can reset the MU map. Preserve the file packet and
-            // any explicit map that follows it.
+            // Give the preamble time to send without compressing the file's
+            // first notes into a single burst.
+            const double LeadIn = GS ? GSStartupSeconds : Reset.empty() ? 0 : ResetStartupSeconds;
             for (auto & Item : Events)
             {
+                Item.Seconds += LeadIn;
+                // Preserve the file reset and any explicit map that follows it.
                 const bool ReapplyMap = MapMessage && MUVoiceMap::IsSystemReset(Item.SysEx);
                 const auto Seconds = Item.Seconds;
                 const auto Port = Item.Port;
@@ -225,6 +230,7 @@ namespace ExternalMIDI
                     Append({Seconds, 0, {MapMessage->begin(), MapMessage->end()}, Port});
             }
             Events = std::move(Initialized);
+            Duration += LeadIn;
         }
 
         size_t RequiredOutputs() const noexcept

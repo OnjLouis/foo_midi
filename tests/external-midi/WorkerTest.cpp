@@ -216,7 +216,7 @@ int main()
                 Messages[Count + 1].SysEx == DualSong->Events[1].SysEx &&
                 Destinations[Count + 3] == L"Primary" && Destinations[Count + 4] == L"Secondary",
                 "both outputs receive their own note and unmodified SysEx events in order");
-            Check(SentAt[Count + 2] - SentAt[Count + 1] >= ResetSettleSeconds,
+            Check(SentAt[Count + 2] - SentAt[Count + 1] >= SysExSettleSeconds,
                 "shared GS reset leaves the receiving synth time to initialize before the next event");
         }
         Dual.Paused = true;
@@ -315,9 +315,17 @@ int main()
         }
         FourState.Song = StartupSong;
         FourState.Position = 0;
-        FourState.Updated = Now();
+        const auto Start = Now();
         ++FourState.Epoch;
-        SetupPlayer.Update(FourState);
+        do
+        {
+            FourState.Updated = Now();
+            FourState.Position = FourState.Updated - Start;
+            SetupPlayer.Update(FourState);
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            std::lock_guard<std::mutex> Lock(Mutex);
+            if (Messages.size() >= Count + 72) break;
+        } while (Now() - Start < 3);
         Wait([&] { return Messages.size() >= Count + 72; });
         {
             std::lock_guard<std::mutex> Lock(Mutex);
@@ -331,11 +339,44 @@ int main()
                     Destinations[Reset] == FourSong->Devices[Port] && Destinations[Map] == Destinations[Reset] &&
                     Destinations[Note] == Destinations[Reset] && Messages[Note].IsNote(),
                     "hardware ports receive reset, map, then the file in that order");
-                Check(SentAt[Map] - SentAt[Reset] >= ResetSettleSeconds,
+                Check(SentAt[Map] - SentAt[Reset] >= SysExSettleSeconds,
                     "startup map waits for the hardware reset");
             }
         }
         SetupPlayer.Stop();
+
+        auto GSSong = std::make_shared<Sequence>(Sequence{"gs.mid", 0, {L"Primary"}, 2, {
+            {0, 0x00643C90, {}}, {0.2, 0x00643D90, {}}
+        }});
+        GSSong->AddStartup(StartupFlavor::SC8820, MUVoiceMap::Mode::None);
+        GSSong->Validate();
+        {
+            std::lock_guard<std::mutex> Lock(Mutex);
+            Count = Messages.size();
+        }
+        Worker<RecordingPort> GSPlayer;
+        const auto GSStart = Now();
+        Worker<RecordingPort>::Request GSState{GSSong, 0, GSStart, false, 1};
+        do
+        {
+            GSState.Updated = Now();
+            GSState.Position = GSState.Updated - GSStart;
+            GSPlayer.Update(GSState);
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            std::lock_guard<std::mutex> Lock(Mutex);
+            if (Messages.size() >= Count + 19) break;
+        } while (Now() - GSStart < 3);
+        Wait([&] { return Messages.size() >= Count + 19; });
+        {
+            std::lock_guard<std::mutex> Lock(Mutex);
+            for (size_t Index = 1; Index <= 16; ++Index)
+                Check(SentAt[Count + Index] - SentAt[Count + Index - 1] >= SysExSettleSeconds,
+                    "consecutive Roland hardware setup writes have time to settle");
+            Check(Messages[Count + 17].IsNote() && Messages[Count + 18].IsNote() &&
+                SentAt[Count + 18] - SentAt[Count + 17] >= 0.15,
+                "paced setup preserves the interval between the opening notes");
+        }
+        GSPlayer.Stop();
 
         Worker<RecordingPort> MissingFourth;
         {

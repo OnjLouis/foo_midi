@@ -17,7 +17,7 @@ namespace ExternalMIDI
     constexpr std::array<const char *, OutputCount> OutputLabels = {"Primary", "Secondary", "Tertiary", "Fourth"};
     constexpr size_t MaxSequenceBytes = 64 * 1024 * 1024;
     constexpr double SysExSettleSeconds = 0.050;
-    constexpr double GSStartupSeconds = 1.0;
+    constexpr double GSStartupSeconds = 1.5;
     constexpr double ResetStartupSeconds = 0.1;
 
     struct Event

@@ -160,4 +160,13 @@ int main()
     }
     events.Clear();
     Require(events.size(&events) == 0 && events.get(&events, 0) == nullptr, "Stale events survived a clear");
+    const uint8_t last[] {0xf0, 0x7d, 0xf7};
+    events.Add(0x90, 60, 100, 0, 401);
+    events.Add(0x80, 60, 0, 0, 403);
+    events.Add(last, sizeof(last), 0, 404);
+    events.FitToBlock(403);
+    Require(events.get(&events, 0)->time == 401 && events.get(&events, 1)->time == 402 &&
+            events.get(&events, 2)->time == 402, "Final partial block has an invalid offset");
+    events.FitToBlock(0);
+    Require(events.size(&events) == 0, "Empty block retained events");
 }

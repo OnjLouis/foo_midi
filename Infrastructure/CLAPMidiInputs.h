@@ -82,6 +82,19 @@ public:
         _Events.emplace_back(std::in_place_type<SysEx>, data, length, port, time);
     }
 
+    void FitToBlock(uint32_t frames) noexcept
+    {
+        if (frames == 0) return Clear();
+        // A final note-off may fall exactly at the end of a partial block.
+        // CLAP event times must be strictly less than the frame count.
+        for (auto & item : _Events)
+            std::visit([frames](auto & event)
+            {
+                auto & header = Header(event);
+                if (header.time >= frames) header.time = frames - 1;
+            }, item);
+    }
+
     void Clear() noexcept { _Events.clear(); }
 
 private:
@@ -101,6 +114,9 @@ private:
         SysEx(SysEx &&) noexcept = default;
         SysEx & operator=(SysEx &&) noexcept = default;
     };
+
+    static clap_event_header_t & Header(SysEx & event) noexcept { return event.Event.header; }
+    static clap_event_header_t & Header(clap_event_midi_t & event) noexcept { return event.header; }
 
     std::vector<std::variant<clap_event_midi_t, SysEx>> _Events;
 };

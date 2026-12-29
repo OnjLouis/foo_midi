@@ -123,6 +123,7 @@ void CLAPPlayer::Render(audio_sample * dstFrames, uint32_t dstCount)
             .out_events          = &_OutEvents,
         };
 
+        _InEvents.FitToBlock(dstCount);
         _AudioOut.constant_mask = 0;
         const auto Processed = _PlugIn->Process(Processor);
         _InEvents.Clear();

@@ -34,6 +34,7 @@
   <p>For Sound Canvas emulation, <strong>GS MT-32 / CM-64</strong> selects bank 127 on channels 1-9 and bank 126 on 11-16. Channel 10 keeps its rhythm assignment. This is a GS bank map and cannot emulate a CM-64 on an instrument without those sounds.</p>
   <p>In <strong>Paths</strong>, choose a GS plug-in (Alt+G) or MT-32 plug-in (Alt+T). A VST2 DLL or CLAP instrument takes priority over the matching built-in override. A CLAP file uses its first instrument at factory index 0. Leave the paths empty for the old behaviour. Unmarked files use your normal player. Apply and restart playback.</p>
   <p>Use Alt+C for the MT-32 control ROM and Alt+P for the PCM ROM. Choose two matching full ROM files for MT-32 or CM-32L. Clear both fields to use automatic folder discovery, including split ROMs. The Secret Sauce browse button now lets you choose SCCore.dll and keeps its containing folder.</p>
+  <p>CLAP note-offs and SysEx at the very end of a short block now stay within the last valid audio frame.</p>
   <p>Updated libADLMIDI, libOPNMIDI and libmt32emu from upstream 3.3.0.0. Nuked CQM is now available. Nuked OPL3 Fast replaces the old 1.7.4 entry.</p>
 
   <h3>3.2.3.12</h3>

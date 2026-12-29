@@ -268,5 +268,22 @@ font 8, "MS Shell Dlg", 400, 0, 1
     edittext                            IDC_PROGRAMS_FILE_PATH, ,           X_B72, Y_B72,     W_B72, H_B72, ES_AUTOHSCROLL
     pushbutton  "...",                  IDC_PROGRAMS_FILE_PATH_SELECT,      X_B73, Y_B73,     W_B73, H_B73
 
+    rtext "MT-32 &control:", IDC_STATIC, 0, 152, 64, 8
+    edittext IDC_MT_CONTROL, 68, 150, 188, 12, ES_AUTOHSCROLL
+    pushbutton "&Browse control", IDC_MT_CONTROL_SELECT, 260, 150, 72, 14
+
+    rtext "MT-32 &PCM:", IDC_STATIC, 0, 170, 64, 8
+    edittext IDC_MT_PCM, 68, 168, 188, 12, ES_AUTOHSCROLL
+    pushbutton "Browse PC&M", IDC_MT_PCM_SELECT, 260, 168, 72, 14
+
+    rtext "&GS plug-in:", IDC_STATIC, 0, 188, 64, 8
+    edittext IDC_GS_TARGET, 68, 186, 188, 12, ES_AUTOHSCROLL
+    pushbutton "Browse G&S", IDC_GS_TARGET_SELECT, 260, 186, 72, 14
+
+    rtext "M&T-32 plug-in:", IDC_STATIC, 0, 206, 64, 8
+    edittext IDC_MT_TARGET, 68, 204, 188, 12, ES_AUTOHSCROLL
+    pushbutton "Browse MT-3&2", IDC_MT_TARGET_SELECT, 260, 204, 72, 14
+
+    ltext "Choose both ROMs to override the ROM folder. GS and MT-32 plug-ins override the built-in players for those files. Clear a path to restore normal routing.", IDC_STATIC, 0, 224, 325, 28
     ltext "Please close and re-open Preferences to activate the changes.", IDC_PATHS_MESSAGE, 7, H_B00 - 4 - 8, W_B00, 8, NOT WS_VISIBLE
 }

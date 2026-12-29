@@ -27,6 +27,7 @@ public:
 
     virtual uint32_t GetBlockSize() const noexcept override { return CLAP::BlockSize; } // 2 channels
     virtual bool AllowsPartialFinalBlock() const noexcept override { return true; }
+    void SetTarget(const fs::path & path) { _Target = path; }
     void SetMUVoiceMap(MUVoiceMap::Mode mode) noexcept { _MUVoiceMap = mode; }
 
 private:
@@ -48,6 +49,8 @@ private:
     #pragma endregion
 
 private:
+    fs::path _Target;
+    std::shared_ptr<CLAP::Host> _RouteHost;
     std::shared_ptr<CLAP::PlugIn> _PlugIn;
 
     CLAP::InputEvents _InEvents;

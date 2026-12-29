@@ -9,12 +9,12 @@
 #define NUM_FILE_MAJOR              3
 #define NUM_FILE_MINOR              2
 #define NUM_FILE_PATCH              3
-#define NUM_FILE_PRERELEASE         12
+#define NUM_FILE_PRERELEASE         13
 
 #define NUM_PRODUCT_MAJOR           3
 #define NUM_PRODUCT_MINOR           2
 #define NUM_PRODUCT_PATCH           3
-#define NUM_PRODUCT_PRERELEASE      12
+#define NUM_PRODUCT_PRERELEASE      13
 
 /** Component specific **/
 
@@ -146,6 +146,14 @@
 #define IDC_SOUNDFONT_FILE_PATH             2030
 #define IDC_SOUNDFONT_FILE_PATH_SELECT      2031
 
+#define IDC_MT_CONTROL 2850
+#define IDC_MT_CONTROL_SELECT 2851
+#define IDC_MT_PCM 2852
+#define IDC_MT_PCM_SELECT 2853
+#define IDC_GS_TARGET 2854
+#define IDC_GS_TARGET_SELECT 2855
+#define IDC_MT_TARGET 2856
+#define IDC_MT_TARGET_SELECT 2857
 #define IDC_MT32EMU_FILE_PATH               2040
 #define IDC_MT32EMU_FILE_PATH_SELECT        2041
 

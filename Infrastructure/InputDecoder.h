@@ -170,7 +170,7 @@ public:
 private:
     uint32_t GetLength(size_t subSongIndex) noexcept;
     void InitializeFade() noexcept;
-    void OverridePlayerSelection(preset_t & preset, size_t subSongIndex, abort_callback & abortHandler) noexcept;
+    void OverridePlayerSelection(preset_t & preset, size_t subSongIndex, abort_callback & abortHandler);
     void GetSoundfonts(const fs::path & defaultSoundfontPath, abort_callback & abortHandler);
     void AddSoundFont(const soundfont_t & sf, std::unordered_set<std::string> & uniqueLists, std::vector<soundfont_t> & soundfonts, std::string & report) noexcept;
 

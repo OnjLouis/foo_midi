@@ -42,6 +42,10 @@ public:
         _VSTiXGPlugInFilePath     = CfgVSTiXGPlugInFilePath;
         _CLAPPlugInDirectoryPath  = CfgCLAPPlugInDirectoryPath;
         _SoundFontFilePath        = CfgSoundFontFilePath;
+        _MT32Control = CfgMT32Control;
+        _MT32PCM = CfgMT32PCM;
+        _GSPlugin = CfgGSPlugin;
+        _MTPlugin = CfgMTPlugin;
         _MT32ROMDirectoryPath     = CfgMT32ROMDirectoryPath;
         _SecretSauceDirectoryPath = CfgSecretSauceDirectoryPath;
         _FluidSynthDirectoryPath  = CfgFluidSynthDirectoryPath;
@@ -76,6 +80,14 @@ public:
         COMMAND_HANDLER_EX(IDC_CLAP_PATH_SELECT, BN_CLICKED, OnButtonClicked)
         COMMAND_HANDLER_EX(IDC_SOUNDFONT_FILE_PATH, EN_CHANGE, OnEditChange)
         COMMAND_HANDLER_EX(IDC_SOUNDFONT_FILE_PATH_SELECT, BN_CLICKED, OnButtonClicked)
+        COMMAND_HANDLER_EX(IDC_MT_CONTROL, EN_CHANGE, OnEditChange)
+        COMMAND_HANDLER_EX(IDC_MT_CONTROL_SELECT, BN_CLICKED, OnButtonClicked)
+        COMMAND_HANDLER_EX(IDC_MT_PCM, EN_CHANGE, OnEditChange)
+        COMMAND_HANDLER_EX(IDC_MT_PCM_SELECT, BN_CLICKED, OnButtonClicked)
+        COMMAND_HANDLER_EX(IDC_GS_TARGET, EN_CHANGE, OnEditChange)
+        COMMAND_HANDLER_EX(IDC_GS_TARGET_SELECT, BN_CLICKED, OnButtonClicked)
+        COMMAND_HANDLER_EX(IDC_MT_TARGET, EN_CHANGE, OnEditChange)
+        COMMAND_HANDLER_EX(IDC_MT_TARGET_SELECT, BN_CLICKED, OnButtonClicked)
         COMMAND_HANDLER_EX(IDC_MT32EMU_FILE_PATH, EN_CHANGE, OnEditChange)
         COMMAND_HANDLER_EX(IDC_MT32EMU_FILE_PATH_SELECT, BN_CLICKED, OnButtonClicked)
         COMMAND_HANDLER_EX(IDC_SECRET_SAUCE_PATH, EN_CHANGE, OnEditChange)
@@ -117,6 +129,10 @@ private:
     pfc::string _SoundFontFilePath;
 
     // LibMT32Emu
+    pfc::string _MT32Control;
+    pfc::string _MT32PCM;
+    pfc::string _GSPlugin;
+    pfc::string _MTPlugin;
     pfc::string _MT32ROMDirectoryPath;
 
     // Secret Sauce
@@ -157,6 +173,10 @@ void PathsDialog::apply()
     CfgVSTiXGPlugInFilePath     = _VSTiXGPlugInFilePath;
     CfgCLAPPlugInDirectoryPath  = _CLAPPlugInDirectoryPath;
     CfgSoundFontFilePath        = _SoundFontFilePath;
+    CfgMT32Control = _MT32Control;
+    CfgMT32PCM = _MT32PCM;
+    CfgGSPlugin = _GSPlugin;
+    CfgMTPlugin = _MTPlugin;
     CfgMT32ROMDirectoryPath     = _MT32ROMDirectoryPath;
     CfgSecretSauceDirectoryPath = _SecretSauceDirectoryPath;
     CfgFluidSynthDirectoryPath  = _FluidSynthDirectoryPath;
@@ -174,6 +194,10 @@ void PathsDialog::reset()
     _VSTiPlugInDirectoryPath.reset();
     _CLAPPlugInDirectoryPath.reset();
     _SoundFontFilePath.reset();
+    _MT32Control.reset();
+    _MT32PCM.reset();
+    _GSPlugin.reset();
+    _MTPlugin.reset();
     _MT32ROMDirectoryPath.reset();
     _SecretSauceDirectoryPath.reset();
     _FluidSynthDirectoryPath.reset();
@@ -238,6 +262,22 @@ void PathsDialog::OnEditChange(UINT code, int id, CWindow) noexcept
 
         case IDC_SOUNDFONT_FILE_PATH:
             _SoundFontFilePath = pfc::utf8FromWide(Text);
+            break;
+
+        case IDC_MT_CONTROL:
+            _MT32Control = pfc::utf8FromWide(Text);
+            break;
+
+        case IDC_MT_PCM:
+            _MT32PCM = pfc::utf8FromWide(Text);
+            break;
+
+        case IDC_GS_TARGET:
+            _GSPlugin = pfc::utf8FromWide(Text);
+            break;
+
+        case IDC_MT_TARGET:
+            _MTPlugin = pfc::utf8FromWide(Text);
             break;
 
         case IDC_MT32EMU_FILE_PATH:
@@ -341,6 +381,46 @@ void PathsDialog::OnButtonClicked(UINT, int id, CWindow) noexcept
             break;
         }
 
+        case IDC_MT_CONTROL_SELECT:
+        {
+            pfc::string file = _MT32Control;
+            pfc::string directory = file;
+            directory.truncate_filename();
+            if (::uGetOpenFileName(m_hWnd, "ROM images|*.rom;*.bin|All files|*.*", 0, "rom", "Choose Control ROM", directory, file, FALSE))
+                ::uSetDlgItemText(m_hWnd, IDC_MT_CONTROL, file);
+            break;
+        }
+
+        case IDC_MT_PCM_SELECT:
+        {
+            pfc::string file = _MT32PCM;
+            pfc::string directory = file;
+            directory.truncate_filename();
+            if (::uGetOpenFileName(m_hWnd, "ROM images|*.rom;*.bin|All files|*.*", 0, "rom", "Choose PCM ROM", directory, file, FALSE))
+                ::uSetDlgItemText(m_hWnd, IDC_MT_PCM, file);
+            break;
+        }
+
+        case IDC_GS_TARGET_SELECT:
+        {
+            pfc::string file = _GSPlugin;
+            pfc::string directory = file;
+            directory.truncate_filename();
+            if (::uGetOpenFileName(m_hWnd, "VST2 or CLAP|*.dll;*.clap", 0, "dll", "Choose GS instrument", directory, file, FALSE))
+                ::uSetDlgItemText(m_hWnd, IDC_GS_TARGET, file);
+            break;
+        }
+
+        case IDC_MT_TARGET_SELECT:
+        {
+            pfc::string file = _MTPlugin;
+            pfc::string directory = file;
+            directory.truncate_filename();
+            if (::uGetOpenFileName(m_hWnd, "VST2 or CLAP|*.dll;*.clap", 0, "dll", "Choose MT-32 instrument", directory, file, FALSE))
+                ::uSetDlgItemText(m_hWnd, IDC_MT_TARGET, file);
+            break;
+        }
+
         case IDC_MT32EMU_FILE_PATH_SELECT:
         {
             pfc::string DirectoryPath = _MT32ROMDirectoryPath;
@@ -360,17 +440,12 @@ void PathsDialog::OnButtonClicked(UINT, int id, CWindow) noexcept
 
         case IDC_SECRET_SAUCE_PATH_SELECT:
         {
-            pfc::string DirectoryPath = _SecretSauceDirectoryPath;
-
-            if (::uBrowseForFolder(m_hWnd, "Locate Secret Sauce...", DirectoryPath))
+            pfc::string directory = _SecretSauceDirectoryPath;
+            pfc::string file;
+            if (::uGetOpenFileName(m_hWnd, "Secret Sauce|SCCore.dll", 0, "dll", "Choose SCCore.dll", directory, file, FALSE))
             {
-                _SecretSauceDirectoryPath = DirectoryPath;
-
-                pfc::wstringLite w = pfc::wideFromUTF8(DirectoryPath);
-
-                SetDlgItemText(IDC_SECRET_SAUCE_PATH, w);
-
-                OnChanged();
+                file.truncate_filename();
+                ::uSetDlgItemText(m_hWnd, IDC_SECRET_SAUCE_PATH, file);
             }
             break;
         }
@@ -478,6 +553,18 @@ bool PathsDialog::HasChanged() const noexcept
     if (_SoundFontFilePath != CfgSoundFontFilePath)
         HasChanged = true;
 
+    if (_MT32Control != CfgMT32Control)
+        return true;
+
+    if (_MT32PCM != CfgMT32PCM)
+        return true;
+
+    if (_GSPlugin != CfgGSPlugin)
+        return true;
+
+    if (_MTPlugin != CfgMTPlugin)
+        return true;
+
     if (_MT32ROMDirectoryPath != CfgMT32ROMDirectoryPath)
         HasChanged = true;
 
@@ -515,6 +602,10 @@ void PathsDialog::UpdateDialog() const noexcept
     ::uSetDlgItemText(m_hWnd, IDC_VSTi_XG_FILE_PATH,      _VSTiXGPlugInFilePath);
     ::uSetDlgItemText(m_hWnd, IDC_CLAP_PATH,              _CLAPPlugInDirectoryPath);
     ::uSetDlgItemText(m_hWnd, IDC_SOUNDFONT_FILE_PATH,    _SoundFontFilePath);
+    ::uSetDlgItemText(m_hWnd, IDC_MT_CONTROL, _MT32Control);
+    ::uSetDlgItemText(m_hWnd, IDC_MT_PCM, _MT32PCM);
+    ::uSetDlgItemText(m_hWnd, IDC_GS_TARGET, _GSPlugin);
+    ::uSetDlgItemText(m_hWnd, IDC_MT_TARGET, _MTPlugin);
     ::uSetDlgItemText(m_hWnd, IDC_MT32EMU_FILE_PATH,      _MT32ROMDirectoryPath);
     ::uSetDlgItemText(m_hWnd, IDC_SECRET_SAUCE_PATH,      _SecretSauceDirectoryPath);
     ::uSetDlgItemText(m_hWnd, IDC_FLUIDSYNTH_PATH,        _FluidSynthDirectoryPath);

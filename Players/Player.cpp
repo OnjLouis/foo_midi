@@ -583,7 +583,7 @@ void player_t::SendEventFiltered(uint32_t data)
         if (FilterEffect(data))
             return;
 
-        SendEvent(data);
+        SendEvent(SoftwareFlavor::MapEvent(_MIDIFlavor, data));
     }
     else
     {
@@ -611,7 +611,7 @@ void player_t::SendEventFiltered(uint32_t data, uint32_t time)
         if (FilterEffect(data))
             return;
 
-        SendEvent(data, time);
+        SendEvent(SoftwareFlavor::MapEvent(_MIDIFlavor, data), time);
     }
     else
     {
@@ -675,7 +675,7 @@ void player_t::SendSysExFiltered(const uint8_t * data, size_t size, uint8_t port
 {
     SendSysEx(data, size, portNumber);
 
-    if (midi::sysex_t::IsSystemOn(data) && (_MIDIFlavor != MIDIFlavor::Default))
+    if (SoftwareFlavor::OverrideReset(_MIDIFlavor) && MUVoiceMap::IsSystemReset(data, size))
         ResetPort(portNumber, 0);
 }
 
@@ -686,7 +686,7 @@ void player_t::SendSysExFiltered(const uint8_t * data, size_t size, uint8_t port
 {
     SendSysEx(data, size, portNumber, time);
 
-    if (midi::sysex_t::IsSystemOn(data) && (_MIDIFlavor != MIDIFlavor::Default))
+    if (SoftwareFlavor::OverrideReset(_MIDIFlavor) && MUVoiceMap::IsSystemReset(data, size))
         ResetPort(portNumber, time);
 }
 
@@ -698,7 +698,9 @@ void player_t::ResetPort(uint8_t portNumber, uint32_t time)
     if (!_IsStarted)
         return;
 
-    if (_MIDIFlavor != MIDIFlavor::None)
+    if (_MIDIFlavor == MIDIFlavor::None)
+        return;
+
     {
         if (time == 0)
         {
@@ -738,6 +740,7 @@ void player_t::ResetPort(uint8_t portNumber, uint32_t time)
                 break;
             }
 
+            case MIDIFlavor::GS_MT32:
             case MIDIFlavor::SC55:
             case MIDIFlavor::SC88:
             case MIDIFlavor::SC88Pro:
@@ -776,7 +779,7 @@ void player_t::ResetPort(uint8_t portNumber, uint32_t time)
                 if (_MIDIFlavor != MIDIFlavor::XG || i != 9)
                 {
                     SendEvent((uint32_t) ((0x20B0 + i) + (portNumber << 24)), time); // CC 32 Bank select LSB
-                    SendEvent((uint32_t) ((0x00B0 + i) + (portNumber << 24)), time); // CC  0 Bank select MSB
+                    SendEvent((uint32_t) ((0x00B0 + i) + (portNumber << 24) + (SoftwareFlavor::InitialBank(_MIDIFlavor, i) << 16)), time); // CC  0 Bank select MSB
                     SendEvent((uint32_t) ((0x00C0 + i) + (portNumber << 24)), time); // Program Change 0
                 }
             }
@@ -788,7 +791,7 @@ void player_t::ResetPort(uint8_t portNumber, uint32_t time)
                 if (_MIDIFlavor != MIDIFlavor::XG || i != 9)
                 {
                     SendEvent((uint32_t) ((0x20B0 + i) + (portNumber << 24))); // CC 32 Bank select LSB
-                    SendEvent((uint32_t) ((0x00B0 + i) + (portNumber << 24))); // CC  0 Bank select MSB
+                    SendEvent((uint32_t) ((0x00B0 + i) + (portNumber << 24) + (SoftwareFlavor::InitialBank(_MIDIFlavor, i) << 16))); // CC  0 Bank select MSB
                     SendEvent((uint32_t) ((0x00C0 + i) + (portNumber << 24))); // Program Change 0
                 }
             }

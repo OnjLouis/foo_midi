@@ -57,22 +57,7 @@ enum class LoopType
     RepeatForever = 5,                  // Repeat the complete song forever
 };
 
-enum class MIDIFlavor
-{
-    Default = 0,                        // Defaults to SC88.
-
-    GM,
-    GM2,
-
-    SC55,
-    SC88,
-    SC88Pro,
-    SC8820,
-
-    XG,
-
-    None
-};
+#include "SoftwareFlavor.h"
 
 enum
 {
@@ -250,6 +235,10 @@ extern cfg_var_modern::cfg_string
     CfgSecretSauceDirectoryPath,
     CfgCLAPPlugInDirectoryPath,
     CfgSoundFontFilePath,
+    CfgMT32Control,
+    CfgMT32PCM,
+    CfgGSPlugin,
+    CfgMTPlugin,
     CfgMT32ROMDirectoryPath,
     CfgFluidSynthDirectoryPath,
     CfgFluidSynthConfigFilePath,

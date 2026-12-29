@@ -166,34 +166,27 @@ bool Host::Load(const fs::path & filePath, uint32_t index)
     it->_FilePath = filePath;
     it->_Index    = index;
 
-    it->_hModule = ::LoadLibraryW(msc::UTF8ToWide(filePath.string().c_str()).c_str());
-
-    if (it->_hModule == NULL)
+    it->_hModule = ::LoadLibraryW(filePath.c_str());
+    if (!it->_hModule)
         return false;
 
-    it->_Entry = (const clap_plugin_entry_t *) ::GetProcAddress(it->_hModule, "clap_entry");
-
-    if (it->_Entry == nullptr)
+    const auto * entry = reinterpret_cast<const clap_plugin_entry_t *>(::GetProcAddress(it->_hModule, "clap_entry"));
+    if (entry && entry->init && entry->get_factory && entry->deinit &&
+        clap_version_is_compatible(entry->clap_version) && entry->init(reinterpret_cast<const char *>(filePath.u8string().c_str())))
+    {
+        it->_Entry = entry;
+        it->_Factory = static_cast<const clap_plugin_factory_t *>(entry->get_factory(CLAP_PLUGIN_FACTORY_ID));
+        if (it->_Factory && it->_Factory->get_plugin_descriptor && it->_Factory->create_plugin)
+            it->_Descriptor = it->_Factory->get_plugin_descriptor(it->_Factory, index);
+    }
+    if (!it->_Descriptor)
+    {
+        if (it->_Entry) it->_Entry->deinit();
+        ::FreeLibrary(it->_hModule);
+        *it = DSO();
+        _CurrentDSO = nullptr;
         return false;
-
-    if (it->_Entry->init == nullptr)
-        return false;
-
-    if (!it->_Entry->init(filePath.string().c_str()))
-        return false;
-
-    it->_Factory = (const clap_plugin_factory_t *) it->_Entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
-
-    if (it->_Factory == nullptr)
-        return false;
-
-    if (it->_Factory->get_plugin_descriptor == nullptr)
-        return false;
-
-    it->_Descriptor = it->_Factory->get_plugin_descriptor(it->_Factory, index);
-
-    if (it->_Descriptor == nullptr)
-        return false;
+    }
 
     _CurrentDSO = &it[0];
 
@@ -210,7 +203,7 @@ void Host::Unload()
 
     critical_section_lock_t Lock(_CriticalSection);
 
-    if (_CurrentDSO->_InstanceCount != 0)
+    if (!_CurrentDSO || _CurrentDSO->_InstanceCount != 0)
         return;
 
     _CurrentDSO->_Descriptor = nullptr;

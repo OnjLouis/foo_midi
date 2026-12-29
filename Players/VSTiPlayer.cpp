@@ -151,6 +151,10 @@ bool Player::Startup()
 
     Configure(_MIDIFlavor, _FilterEffects);
 
+    if (_MIDIFlavor == MIDIFlavor::GS_MT32)
+        for (size_t port = 0; port < _PortNumbers.size() && port < GetPortCount(); ++port)
+            ResetPort(static_cast<uint8_t>(port), 0);
+
     // This runs again after a backwards seek restarts the host. Port routing
     // applies the selection to every declared instance before song events.
     if (const auto * message = MUVoiceMap::Message(_MUVoiceMap))

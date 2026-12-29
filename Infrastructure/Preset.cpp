@@ -455,7 +455,7 @@ void preset_t::Deserialize(const char * text)
         {
             Flavor = (MIDIFlavor) pfc::atodec<uint32_t>(text, (t_size) (Separator - text));
 
-            if (Flavor > MIDIFlavor::XG)
+            if (Flavor > MIDIFlavor::GS_MT32)
                 Flavor = MIDIFlavor::Default;
 
             GetValue(Separator, text);

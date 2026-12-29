@@ -97,6 +97,12 @@
     <ClInclude Include="unistd.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="repo\src\models\model_apogee.c" />
+    <ClCompile Include="repo\src\models\model_dmx.c" />
+    <ClCompile Include="repo\src\models\model_freq_opn2.c" />
+    <ClCompile Include="repo\src\models\model_freq_opna.c" />
+    <ClCompile Include="repo\src\models\model_generic.c" />
+    <ClCompile Include="repo\src\models\model_w9x.c" />
     <ClCompile Include="repo\src\chips\gens_opn2.cpp" />
     <ClCompile Include="repo\src\chips\gens\Ym2612.cpp" />
     <ClCompile Include="repo\src\chips\gx\gx_ym2612.c" />

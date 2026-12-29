@@ -33,7 +33,30 @@ bool MT32Player::Startup()
 
     _Service.createContext(_ReportHandler);
 
-    if (!LoadROMs(""))
+    if (!CfgMT32Control.get().isEmpty() || !CfgMT32PCM.get().isEmpty())
+    {
+        const auto control = CfgMT32Control.get();
+        const auto pcm = CfgMT32PCM.get();
+        bool loaded = false;
+        for (const auto & machine : GetMatchingMachineIDs(""))
+        {
+            mt32emu_rom_info info {};
+            if (_Service.identifyROMFile(&info, control.c_str(), machine.c_str()) != MT32EMU_RC_OK || !info.control_rom_id)
+                continue;
+            info = {};
+            if (_Service.identifyROMFile(&info, pcm.c_str(), machine.c_str()) != MT32EMU_RC_OK || !info.pcm_rom_id)
+                continue;
+            loaded = _Service.addMachineROMFile(machine.c_str(), control.c_str()) == MT32EMU_RC_ADDED_CONTROL_ROM &&
+                     _Service.addMachineROMFile(machine.c_str(), pcm.c_str()) == MT32EMU_RC_ADDED_PCM_ROM;
+            break;
+        }
+        if (!loaded)
+        {
+            _ErrorMessage = "Choose matching full MT-32 or CM-32L control and PCM ROMs, or clear both paths to scan the ROM folder.";
+            return false;
+        }
+    }
+    else if (!LoadROMs(""))
         return false;
 
     _Service.setStereoOutputSampleRate(0);

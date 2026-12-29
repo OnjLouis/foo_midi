@@ -223,13 +223,27 @@
     <ClInclude Include="repo\src\wopl\wopl_file.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="repo\src\chips\dosbox_opl2.cpp" />
+    <ClCompile Include="repo\src\chips\nuked\nukedopl2.c" />
+    <ClCompile Include="repo\src\chips\nuked_cqm.cpp" />
+    <ClCompile Include="repo\src\chips\nuked_cqm\cqm.c" />
+    <ClCompile Include="repo\src\chips\nuked_fast\nukedopl3_fast.c" />
+    <ClCompile Include="repo\src\chips\nuked_opl2.cpp" />
+    <ClCompile Include="repo\src\chips\nuked_opl3_fast.cpp" />
+    <ClCompile Include="repo\src\models\model_ail.c" />
+    <ClCompile Include="repo\src\models\model_apogee.c" />
+    <ClCompile Include="repo\src\models\model_dmx.c" />
+    <ClCompile Include="repo\src\models\model_generic.c" />
+    <ClCompile Include="repo\src\models\model_hmi_sos.c" />
+    <ClCompile Include="repo\src\models\model_msadlib.c" />
+    <ClCompile Include="repo\src\models\model_oconnell.c" />
+    <ClCompile Include="repo\src\models\model_win9x.c" />
     <ClCompile Include="repo\src\adlmidi_load.cpp" />
     <ClCompile Include="repo\src\adlmidi_midiplay.cpp" />
     <ClCompile Include="repo\src\adlmidi_opl3.cpp" />
     <ClCompile Include="repo\src\adlmidi_private.cpp" />
     <ClCompile Include="repo\src\adlmidi_sequencer.cpp" />
     <ClCompile Include="repo\src\adlmidi.cpp" />
-    <ClCompile Include="repo\src\chips\dos_hw_opl.cpp" />
     <ClCompile Include="repo\src\chips\dosbox_opl3.cpp" />
     <ClCompile Include="repo\src\chips\dosbox\dbopl.cpp" />
     <ClCompile Include="repo\src\chips\esfmu_opl3.cpp" />
@@ -238,9 +252,7 @@
     <ClCompile Include="repo\src\chips\java_opl3.cpp" />
     <ClCompile Include="repo\src\chips\mame_opl2.cpp" />
     <ClCompile Include="repo\src\chips\mame\mame_fmopl.cpp" />
-    <ClCompile Include="repo\src\chips\nuked_opl3_v174.cpp" />
     <ClCompile Include="repo\src\chips\nuked_opl3.cpp" />
-    <ClCompile Include="repo\src\chips\nuked\nukedopl3_174.c" />
     <ClCompile Include="repo\src\chips\nuked\nukedopl3.c" />
     <ClCompile Include="repo\src\chips\opal_opl3.cpp" />
     <ClCompile Include="repo\src\chips\opal\opal.c" />

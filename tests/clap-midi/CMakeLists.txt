@@ -8,3 +8,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU" AND NOT MSVC)
     target_link_options(clap-midi-test PRIVATE -static)
 endif()
 add_test(NAME clap-midi-input-routing COMMAND clap-midi-test)
+
+add_executable(flavor-test FlavorTest.cpp)
+target_compile_features(flavor-test PRIVATE cxx_std_17)
+add_test(NAME software-flavor COMMAND flavor-test)

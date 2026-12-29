@@ -433,19 +433,21 @@ void InputDecoder::decode_initialize(unsigned subSongIndex, unsigned flags, abor
             if (Preset._PlugInFilePath.is_empty())
                 throw pfc::exception("No plug-in specified in preset");
 
-            auto Player = new VSTi::Player;
+            auto Player = std::make_unique<VSTi::Player>();
 
             Player->SetMUVoiceMap(MUVoiceMap::FromConfig(CfgMUVoiceMap));
 
             if (!Player->LoadVST((const char8_t *) Preset._PlugInFilePath.c_str()))
                 throw pfc::exception(pfc::string("Unable to load VSTi plug-in from \"") + Preset._PlugInFilePath + "\"");
 
+            if (_IsPlayerTypeOverriden)
+                Preset._VSTiConfig = CfgVSTiConfig[Player->Id];
             if (Preset._VSTiConfig.size() != 0)
                 Player->SetChunk(Preset._VSTiConfig.data(), Preset._VSTiConfig.size());
 
             _PlugInName = Player->Name;
 
-            _Player = Player;
+            _Player = Player.release();
 
             _Player->SetSampleRate(_RequestedSampleRate);
             _Player->Configure(Preset._MIDIFlavor, !Preset._UseMIDIEffects);
@@ -463,10 +465,12 @@ void InputDecoder::decode_initialize(unsigned subSongIndex, unsigned flags, abor
         // CLAP (CLever Audio Plug-in API)
         case PlayerType::CLAP:
         {
-            if (!_CLAPHost.IsPlugInLoaded())
+            if (!_IsPlayerTypeOverriden && !_CLAPHost.IsPlugInLoaded())
                 throw pfc::exception("No CLAP plug-in loaded into host");
 
             auto Player = new CLAPPlayer();
+            if (_IsPlayerTypeOverriden)
+                Player->SetTarget(reinterpret_cast<const char8_t *>(Preset._PlugInFilePath.c_str()));
             Player->SetMUVoiceMap(MUVoiceMap::FromConfig(CfgMUVoiceMap));
 
             _Player = Player;
@@ -1135,10 +1139,11 @@ void InputDecoder::InitializeFade() noexcept
 /// <summary>
 /// Overrides the selected player depending on the metadata and some configuration settings.
 /// </summary>
-void InputDecoder::OverridePlayerSelection(preset_t & preset, size_t subSongIndex, abort_callback & abortHandler) noexcept
+void InputDecoder::OverridePlayerSelection(preset_t & preset, size_t subSongIndex, abort_callback & abortHandler)
 {
     _PlayerType = preset._PlayerType;
     _IsPlayerTypeOverriden = false;
+    _IsMT32 = _IsGS = _IsXG = false;
 
     // Should the player be overriden by the metadata?
     midi::metadata_table_t MetaData;
@@ -1155,43 +1160,32 @@ void InputDecoder::OverridePlayerSelection(preset_t & preset, size_t subSongInde
         }
     }
 
-    if (_IsMT32 && CfgUseMT32EmuWithMT32)
+    pfc::string target;
+    if (_IsMT32) target = CfgMTPlugin;
+    else if (_IsGS) target = CfgGSPlugin;
+    else if (_IsXG && CfgUseVSTiWithXG) target = CfgVSTiXGPlugInFilePath;
+
+    if (!target.is_empty())
+    {
+        const fs::path path(reinterpret_cast<const char8_t *>(target.c_str()));
+        const bool clap = _wcsicmp(path.extension().c_str(), L".clap") == 0;
+        if (!clap && _wcsicmp(path.extension().c_str(), L".dll") != 0)
+            throw pfc::exception("Choose a VST2 DLL or CLAP file on the MIDI Player Paths page.");
+        _PlayerType = clap ? PlayerType::CLAP : PlayerType::VSTi;
+        _IsPlayerTypeOverriden = true;
+        preset._PlugInFilePath = target;
+        _PlugInName = reinterpret_cast<const char *>(path.stem().u8string().c_str());
+        preset._VSTiConfig.clear();
+    }
+    else if (_IsMT32 && CfgUseMT32EmuWithMT32)
     {
         _PlayerType = PlayerType::MT32Emu;
         _IsPlayerTypeOverriden = true;
     }
-    else
-    if (_IsGS && CfgUseSCWithGS && !CfgSecretSauceDirectoryPath.get().isEmpty())
+    else if (_IsGS && CfgUseSCWithGS && !CfgSecretSauceDirectoryPath.get().isEmpty())
     {
         _PlayerType = PlayerType::SecretSauce;
         _IsPlayerTypeOverriden = true;
-    }
-    else
-    if (_IsXG && CfgUseVSTiWithXG)
-    {
-        pfc::string FilePath = CfgVSTiXGPlugInFilePath;
-
-        if (FilePath.isEmpty())
-            return;
-
-        try
-        {
-            auto Player = new VSTi::Player;
-
-            if (Player->LoadVST((const char8_t *) FilePath.c_str()))
-            {
-                _PlayerType = PlayerType::VSTi;
-                _IsPlayerTypeOverriden = true;
-
-                preset._PlugInFilePath = FilePath;
-                preset._VSTiConfig = CfgVSTiConfig[Player->Id];
-
-                delete Player;
-            }
-        }
-        catch (...)
-        {
-        }
     }
 }
 

@@ -72,7 +72,7 @@ public:
 
     void OpenEditor(std::shared_ptr<PlugIn> plugIn, HWND hWnd, bool isFloating);
 
-    bool IsPlugInLoaded() const noexcept { return (_CurrentDSO->_hModule != NULL); }
+    bool IsPlugInLoaded() const noexcept { return _CurrentDSO && _CurrentDSO->_Descriptor != nullptr; }
 
     std::string GetPlugInId() const noexcept { return _CurrentDSO->_Descriptor != nullptr ? _CurrentDSO->_Descriptor->id : ""; }
     std::string GetPlugInName() const noexcept { return (_CurrentDSO->_Descriptor != nullptr) ? _CurrentDSO->_Descriptor->name : ""; }

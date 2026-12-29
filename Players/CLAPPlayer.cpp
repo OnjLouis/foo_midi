@@ -31,7 +31,15 @@ bool CLAPPlayer::Startup()
 
     fb2k::inMainThreadSynchronous2([this]
     {
-        auto PlugIn = _CLAPHost.CreatePlugIn();
+        // Keep a routed instrument separate from the preferences editor and
+        // other decoders that may still be finishing the preceding song.
+        if (!_Target.empty())
+        {
+            _RouteHost = std::make_shared<CLAP::Host>();
+            if (!_RouteHost->Load(_Target, 0))
+                return;
+        }
+        auto PlugIn = (_RouteHost ? *_RouteHost : _CLAPHost).CreatePlugIn();
         if (!PlugIn)
             return;
 
@@ -76,15 +84,19 @@ void CLAPPlayer::Shutdown()
     _IsStarted = false;
     _InEvents.Clear();
     auto PlugIn = std::move(_PlugIn);
-    if (!PlugIn)
+    auto route = std::move(_RouteHost);
+    if (!PlugIn && !route)
         return;
 
-    PlugIn->StopProcessing();
-    auto Cleanup = [PlugIn]
+    if (PlugIn) PlugIn->StopProcessing();
+    auto Cleanup = [PlugIn, route]
     {
-        PlugIn->Deactivate();
-
-        PlugIn->Terminate();
+        if (PlugIn)
+        {
+            PlugIn->Deactivate();
+            PlugIn->Terminate();
+        }
+        if (route) route->Unload();
     };
 
     fb2k::inMainThread(Cleanup);

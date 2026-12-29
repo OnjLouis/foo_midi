@@ -192,6 +192,8 @@ extern cfg_var_modern::cfg_int
     CfgMIDIFlavor,
     CfgMUVoiceMap,
     CfgUseMIDIEffects,
+    CfgGSRoute,
+    CfgMTRoute,
     CfgUseMT32EmuWithMT32,
     CfgUseVSTiWithXG;
 
@@ -237,6 +239,8 @@ extern cfg_var_modern::cfg_string
     CfgSoundFontFilePath,
     CfgMT32Control,
     CfgMT32PCM,
+    CfgGSModel,
+    CfgMTModel,
     CfgGSPlugin,
     CfgMTPlugin,
     CfgMT32ROMDirectoryPath,
@@ -287,6 +291,9 @@ extern const char InfoMIDIPlayer[];
 extern const char InfoMIDIPlayerExt[];
 
 extern const char InfoMIDIExtraPercusionChannel[];
+
+int GSRoute();
+int MTRoute();
 
 extern bool IsMIDIFileExtension(const char * fileExtension);
 extern bool IsSysExFileExtension(const char * ext);

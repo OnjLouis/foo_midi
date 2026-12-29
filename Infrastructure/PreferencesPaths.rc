@@ -280,10 +280,15 @@ font 8, "MS Shell Dlg", 400, 0, 1
     edittext IDC_GS_TARGET, 68, 186, 188, 12, ES_AUTOHSCROLL
     pushbutton "Browse G&S", IDC_GS_TARGET_SELECT, 260, 186, 72, 14
 
-    rtext "M&T-32 plug-in:", IDC_STATIC, 0, 206, 64, 8
-    edittext IDC_MT_TARGET, 68, 204, 188, 12, ES_AUTOHSCROLL
-    pushbutton "Browse MT-3&2", IDC_MT_TARGET_SELECT, 260, 204, 72, 14
+    rtext "GS m&odel:", IDC_STATIC, 0, 206, 64, 8
+    combobox IDC_GS_MODEL, 68, 204, 264, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 
-    ltext "Choose both ROMs to override the ROM folder. GS and MT-32 plug-ins override the built-in players for those files. Clear a path to restore normal routing.", IDC_STATIC, 0, 224, 325, 28
+    rtext "M&T-32 plug-in:", IDC_STATIC, 0, 224, 64, 8
+    edittext IDC_MT_TARGET, 68, 222, 188, 12, ES_AUTOHSCROLL
+    pushbutton "Browse MT-3&2", IDC_MT_TARGET_SELECT, 260, 222, 72, 14
+    rtext "MT-32 mo&del:", IDC_STATIC, 0, 242, 64, 8
+    combobox IDC_MT_MODEL, 68, 240, 264, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+
+    ltext "Choose both ROMs to override the ROM folder. Select Configured plug-in on the MIDI Player page to use a plug-in path.", IDC_STATIC, 0, 256, 325, 18
     ltext "Please close and re-open Preferences to activate the changes.", IDC_PATHS_MESSAGE, 7, H_B00 - 4 - 8, W_B00, 8, NOT WS_VISIBLE
 }

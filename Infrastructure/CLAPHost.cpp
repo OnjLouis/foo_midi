@@ -9,6 +9,7 @@
 #include "Log.h"
 
 #include "CLAPHost.h"
+#include "PluginRoute.h"
 #include "CLAPWindow.h"
 #include "CLAPPlayer.h"
 #include "CLAPMidiInputs.h"
@@ -104,6 +105,16 @@ Host::Host() noexcept
     _CurrentDSO = nullptr;
 }
 
+std::vector<PlugInEntry> Host::GetFileModels(const fs::path & filePath)
+{
+    std::vector<PlugInEntry> models;
+    GetPlugInEntries(filePath, [&](const std::string & id, const std::string & name, uint32_t index, bool hasGUI)
+    {
+        models.push_back({ id, name, index, filePath, hasGUI });
+    });
+    return models;
+}
+
 /// <summary>
 /// Gets the CLAP plug-ins.
 /// </summary>
@@ -128,7 +139,7 @@ std::vector<PlugInEntry> Host::GetPlugInEntries(const fs::path & directoryPath) 
 /// <summary>
 /// Loads a plug-in file and creates the plug-in with the specified index.
 /// </summary>
-bool Host::Load(const fs::path & filePath, uint32_t index)
+bool Host::Load(const fs::path & filePath, uint32_t index, const std::string & model)
 {
     if (!core_api::is_main_thread())
         throw std::runtime_error("Host::Load() must be called from the main thread");
@@ -140,9 +151,10 @@ bool Host::Load(const fs::path & filePath, uint32_t index)
 
     #pragma warning(disable: 4820)
 
-    auto it = std::find_if(_PlugInModules.begin(), _PlugInModules.end(), [filePath, index](const DSO & m)
+    auto it = std::find_if(_PlugInModules.begin(), _PlugInModules.end(), [&](const DSO & m)
     {
-        return ((m._FilePath == filePath) && (m._Index == index));
+        return m._FilePath == filePath && (model.empty() ? m._Index == index :
+            m._Descriptor && m._Descriptor->id && model == m._Descriptor->id);
     });
 
     #pragma warning(default: 4820)
@@ -176,8 +188,15 @@ bool Host::Load(const fs::path & filePath, uint32_t index)
     {
         it->_Entry = entry;
         it->_Factory = static_cast<const clap_plugin_factory_t *>(entry->get_factory(CLAP_PLUGIN_FACTORY_ID));
-        if (it->_Factory && it->_Factory->get_plugin_descriptor && it->_Factory->create_plugin)
-            it->_Descriptor = it->_Factory->get_plugin_descriptor(it->_Factory, index);
+        const auto * factory = it->_Factory;
+        if (factory && factory->get_plugin_descriptor && factory->get_plugin_count && factory->create_plugin)
+        {
+            const auto count = factory->get_plugin_count(factory);
+            const auto descriptor = [factory](uint32_t i) { return factory->get_plugin_descriptor(factory, i); };
+            if (!model.empty()) index = PluginRoute::FindModel(model, count, descriptor);
+            it->_Index = index;
+            if (index < count) it->_Descriptor = descriptor(index);
+        }
     }
     if (!it->_Descriptor)
     {

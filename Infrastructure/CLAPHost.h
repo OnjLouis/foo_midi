@@ -64,7 +64,8 @@ public:
 
     std::vector<PlugInEntry> GetPlugInEntries(const fs::path & directoryPath) noexcept;
 
-    bool Load(const fs::path & filePath, uint32_t index);
+    std::vector<PlugInEntry> GetFileModels(const fs::path & filePath);
+    bool Load(const fs::path & filePath, uint32_t index, const std::string & model = {});
     void Unload();
 
     std::shared_ptr<PlugIn> CreatePlugIn();

@@ -26,6 +26,7 @@
 #include "Resource.h"
 
 #include "Configuration.h"
+#include "PluginRoute.h"
 #include "ExternalMIDI.h"
 #include "Preset.h"
 #include "Encoding.h"
@@ -106,8 +107,8 @@ public:
         COMMAND_HANDLER_EX(IDC_MU_VOICE_MAP,                CBN_SELCHANGE, OnSelectionChange)
 
         COMMAND_HANDLER_EX(IDC_MIDI_EFFECTS,                BN_CLICKED, OnButtonClick)
-        COMMAND_HANDLER_EX(IDC_MIDI_USE_MT32EMU_WITH_MT32,  BN_CLICKED, OnButtonClick)
-        COMMAND_HANDLER_EX(IDC_MIDI_USE_SC_WITH_GS,         BN_CLICKED, OnButtonClick)
+        COMMAND_HANDLER_EX(IDC_MIDI_USE_MT32EMU_WITH_MT32,  CBN_SELCHANGE, OnSelectionChange)
+        COMMAND_HANDLER_EX(IDC_MIDI_USE_SC_WITH_GS,         CBN_SELCHANGE, OnSelectionChange)
         COMMAND_HANDLER_EX(IDC_MIDI_USE_VSTI_WITH_XG,       BN_CLICKED, OnButtonClick)
         COMMAND_HANDLER_EX(IDC_MIDI_DETECT_EXTRA_DRUM,      BN_CLICKED, OnButtonClick)
 
@@ -364,8 +365,10 @@ void RootDialog::apply()
         CfgMUVoiceMap         = (t_int32) MUVoiceMap::FromConfig(SendDlgItemMessage(IDC_MU_VOICE_MAP, CB_GETCURSEL));
 
         CfgUseMIDIEffects     = (t_int32) SendDlgItemMessage(IDC_MIDI_EFFECTS, BM_GETCHECK) ? 0 : 1;
-        CfgUseMT32EmuWithMT32 = (t_int32) SendDlgItemMessage(IDC_MIDI_USE_MT32EMU_WITH_MT32, BM_GETCHECK);
-        CfgUseSCWithGS        = (bool) SendDlgItemMessage(IDC_MIDI_USE_SC_WITH_GS, BM_GETCHECK);
+        CfgMTRoute = (t_int32) SendDlgItemMessage(IDC_MIDI_USE_MT32EMU_WITH_MT32, CB_GETCURSEL);
+        CfgUseMT32EmuWithMT32 = (CfgMTRoute == PluginRoute::BuiltIn);
+        CfgGSRoute = (t_int32) SendDlgItemMessage(IDC_MIDI_USE_SC_WITH_GS, CB_GETCURSEL);
+        CfgUseSCWithGS = (CfgGSRoute == PluginRoute::BuiltIn);
         CfgUseVSTiWithXG      = (t_int32) SendDlgItemMessage(IDC_MIDI_USE_VSTI_WITH_XG, BM_GETCHECK);
         CfgDetectExtraDrum    = (bool)    SendDlgItemMessage(IDC_MIDI_DETECT_EXTRA_DRUM, BM_GETCHECK);
 
@@ -458,7 +461,8 @@ void RootDialog::reset()
         SendDlgItemMessage(IDC_FF7_LOOPS,                   BM_SETCHECK, DefaultDetectFF7Loops);
 
         SendDlgItemMessage(IDC_MIDI_EFFECTS,                BM_SETCHECK, DefaultUseMIDIEffects ? 0 : 1);
-        SendDlgItemMessage(IDC_MIDI_USE_MT32EMU_WITH_MT32,  BM_SETCHECK, DefaultUseMT32EmuWithMT32);
+        SendDlgItemMessage(IDC_MIDI_USE_MT32EMU_WITH_MT32, CB_SETCURSEL, PluginRoute::BuiltIn);
+        SendDlgItemMessage(IDC_MIDI_USE_SC_WITH_GS, CB_SETCURSEL, PluginRoute::Default);
         SendDlgItemMessage(IDC_MIDI_USE_VSTI_WITH_XG,       BM_SETCHECK, DefaultUseVSTiWithXG);
         SendDlgItemMessage(IDC_MIDI_DETECT_EXTRA_DRUM,      BM_SETCHECK, DefaultDetectExtraDrum);
         SendDlgItemMessage(IDC_EMIDI_EXCLUSION,             BM_SETCHECK, DefaultEmuDeMIDIExclusion);
@@ -689,12 +693,17 @@ BOOL RootDialog::OnInitDialog(CWindow, LPARAM)
         ::SendMessage(map, CB_SETCURSEL, (WPARAM) MUVoiceMap::FromConfig(CfgMUVoiceMap), 0);
 
         SendDlgItemMessage(IDC_MIDI_EFFECTS,               BM_SETCHECK, (WPARAM) (CfgUseMIDIEffects ? 0 : 1));
-        SendDlgItemMessage(IDC_MIDI_USE_MT32EMU_WITH_MT32, BM_SETCHECK, (WPARAM) CfgUseMT32EmuWithMT32);
-        SendDlgItemMessage(IDC_MIDI_USE_SC_WITH_GS,        BM_SETCHECK, (WPARAM) CfgUseSCWithGS);
+        const auto AddRoute = [this](int id, const char * builtIn, int current)
+        {
+            const auto combo = GetDlgItem(id);
+            for (const auto * name : {"Default output device", builtIn, "Configured plug-in"})
+                ::uSendMessageText(combo, CB_ADDSTRING, 0, name);
+            SendDlgItemMessage(id, CB_SETCURSEL, current);
+        };
+        AddRoute(IDC_MIDI_USE_MT32EMU_WITH_MT32, "LibMT32Emu", MTRoute());
+        AddRoute(IDC_MIDI_USE_SC_WITH_GS, "Secret Sauce", GSRoute());
         SendDlgItemMessage(IDC_MIDI_USE_VSTI_WITH_XG,      BM_SETCHECK, (WPARAM) CfgUseVSTiWithXG);
         SendDlgItemMessage(IDC_MIDI_DETECT_EXTRA_DRUM,     BM_SETCHECK, (WPARAM) CfgDetectExtraDrum);
-
-        GetDlgItem(IDC_MIDI_USE_SC_WITH_GS).EnableWindow(!CfgSecretSauceDirectoryPath.get().isEmpty());
 
         const bool Enabled = _SelectedPlayer.SupportsMIDIFlavor();
 
@@ -1003,10 +1012,10 @@ bool RootDialog::HasChanged()
         if (SendDlgItemMessage(IDC_MIDI_EFFECTS, BM_GETCHECK) != (CfgUseMIDIEffects ? 0 : 1))
             return true;
 
-        if (SendDlgItemMessage(IDC_MIDI_USE_MT32EMU_WITH_MT32, BM_GETCHECK) != CfgUseMT32EmuWithMT32)
+        if (SendDlgItemMessage(IDC_MIDI_USE_MT32EMU_WITH_MT32, CB_GETCURSEL) != MTRoute())
             return true;
 
-        if (SendDlgItemMessage(IDC_MIDI_USE_SC_WITH_GS, BM_GETCHECK) != CfgUseSCWithGS)
+        if (SendDlgItemMessage(IDC_MIDI_USE_SC_WITH_GS, CB_GETCURSEL) != GSRoute())
             return true;
 
         if (SendDlgItemMessage(IDC_MIDI_USE_VSTI_WITH_XG, BM_GETCHECK) != CfgUseVSTiWithXG)

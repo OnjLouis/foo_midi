@@ -25,6 +25,7 @@
 #include "Resource.h"
 
 #include "Configuration.h"
+#include "CLAPHost.h"
 #include "Preset.h"
 
 #pragma hdrstop
@@ -45,7 +46,9 @@ public:
         _MT32Control = CfgMT32Control;
         _MT32PCM = CfgMT32PCM;
         _GSPlugin = CfgGSPlugin;
+        _GSModels.selected = CfgGSModel;
         _MTPlugin = CfgMTPlugin;
+        _MTModels.selected = CfgMTModel;
         _MT32ROMDirectoryPath     = CfgMT32ROMDirectoryPath;
         _SecretSauceDirectoryPath = CfgSecretSauceDirectoryPath;
         _FluidSynthDirectoryPath  = CfgFluidSynthDirectoryPath;
@@ -85,8 +88,12 @@ public:
         COMMAND_HANDLER_EX(IDC_MT_PCM, EN_CHANGE, OnEditChange)
         COMMAND_HANDLER_EX(IDC_MT_PCM_SELECT, BN_CLICKED, OnButtonClicked)
         COMMAND_HANDLER_EX(IDC_GS_TARGET, EN_CHANGE, OnEditChange)
+        COMMAND_HANDLER_EX(IDC_GS_TARGET, EN_KILLFOCUS, OnModelChange)
+        COMMAND_HANDLER_EX(IDC_GS_MODEL, CBN_SELCHANGE, OnModelChange)
         COMMAND_HANDLER_EX(IDC_GS_TARGET_SELECT, BN_CLICKED, OnButtonClicked)
         COMMAND_HANDLER_EX(IDC_MT_TARGET, EN_CHANGE, OnEditChange)
+        COMMAND_HANDLER_EX(IDC_MT_TARGET, EN_KILLFOCUS, OnModelChange)
+        COMMAND_HANDLER_EX(IDC_MT_MODEL, CBN_SELCHANGE, OnModelChange)
         COMMAND_HANDLER_EX(IDC_MT_TARGET_SELECT, BN_CLICKED, OnButtonClicked)
         COMMAND_HANDLER_EX(IDC_MT32EMU_FILE_PATH, EN_CHANGE, OnEditChange)
         COMMAND_HANDLER_EX(IDC_MT32EMU_FILE_PATH_SELECT, BN_CLICKED, OnButtonClicked)
@@ -112,7 +119,15 @@ private:
     void OnEditChange(UINT, int, CWindow) noexcept;
     void OnButtonClicked(UINT, int, CWindow) noexcept;
 
-    void UpdateDialog() const noexcept;
+    void UpdateDialog() noexcept;
+    void OnModelChange(UINT code, int id, CWindow) noexcept;
+    void RefreshModels(int id) noexcept;
+    struct ModelList
+    {
+        std::vector<CLAP::PlugInEntry> entries;
+        pfc::string selected;
+    };
+    ModelList _GSModels, _MTModels;
 
     bool HasChanged() const noexcept;
     void OnChanged() const noexcept;
@@ -175,6 +190,17 @@ void PathsDialog::apply()
     CfgSoundFontFilePath        = _SoundFontFilePath;
     CfgMT32Control = _MT32Control;
     CfgMT32PCM = _MT32PCM;
+    // Freeze the previous choice before a path edit can affect legacy migration.
+    CfgGSRoute = GSRoute();
+    CfgMTRoute = MTRoute();
+    for (const int id : {IDC_GS_MODEL, IDC_MT_MODEL})
+    {
+        auto & list = id == IDC_GS_MODEL ? _GSModels : _MTModels;
+        const size_t index = (size_t) SendDlgItemMessage(id, CB_GETCURSEL);
+        if (index < list.entries.size()) list.selected = list.entries[index].Id.c_str();
+    }
+    CfgGSModel = _GSModels.selected;
+    CfgMTModel = _MTModels.selected;
     CfgGSPlugin = _GSPlugin;
     CfgMTPlugin = _MTPlugin;
     CfgMT32ROMDirectoryPath     = _MT32ROMDirectoryPath;
@@ -197,7 +223,9 @@ void PathsDialog::reset()
     _MT32Control.reset();
     _MT32PCM.reset();
     _GSPlugin.reset();
+    _GSModels.selected.reset();
     _MTPlugin.reset();
+    _MTModels.selected.reset();
     _MT32ROMDirectoryPath.reset();
     _SecretSauceDirectoryPath.reset();
     _FluidSynthDirectoryPath.reset();
@@ -232,6 +260,56 @@ HBRUSH PathsDialog::OnCtlColorDlg(CDCHandle dc, CWindow wnd) const noexcept
 #else
     return FALSE;
 #endif
+}
+
+void PathsDialog::OnModelChange(UINT code, int id, CWindow) noexcept
+{
+    if (code == EN_KILLFOCUS)
+    {
+        RefreshModels(id == IDC_GS_TARGET ? IDC_GS_MODEL : IDC_MT_MODEL);
+        return;
+    }
+
+    auto & list = id == IDC_GS_MODEL ? _GSModels : _MTModels;
+    const size_t index = (size_t) SendDlgItemMessage(id, CB_GETCURSEL);
+    if (index < list.entries.size())
+    {
+        list.selected = list.entries[index].Id.c_str();
+        OnChanged();
+    }
+}
+
+void PathsDialog::RefreshModels(int id) noexcept
+{
+    auto & list = id == IDC_GS_MODEL ? _GSModels : _MTModels;
+    const auto & path = id == IDC_GS_MODEL ? _GSPlugin : _MTPlugin;
+    auto combo = GetDlgItem(id);
+    list.entries.clear();
+    SendDlgItemMessage(id, CB_RESETCONTENT);
+    try
+    {
+        const fs::path file(reinterpret_cast<const char8_t *>(path.c_str()));
+        if (file.is_absolute() && !_wcsicmp(file.extension().c_str(), L".clap") && fs::is_regular_file(file))
+            list.entries = _CLAPHost.GetFileModels(file);
+    }
+    catch (const std::exception &) { }
+
+    int selection = -1;
+    for (const auto & item : list.entries)
+    {
+        const auto index = SendDlgItemMessage(id, CB_GETCOUNT);
+        ::uSendMessageText(combo, CB_ADDSTRING, 0, item.Name.c_str());
+        if (list.selected.is_empty() ? item.Index == 0 : item.Id == list.selected.c_str())
+            selection = (int) index;
+    }
+    if (selection < 0)
+    {
+        const auto * label = list.selected.is_empty() ? "Choose a CLAP instrument" : "Saved model unavailable";
+        selection = (int) SendDlgItemMessage(id, CB_GETCOUNT);
+        ::uSendMessageText(combo, CB_ADDSTRING, 0, label);
+    }
+    SendDlgItemMessage(id, CB_SETCURSEL, selection);
+    combo.EnableWindow(!list.entries.empty());
 }
 
 /// <summary>
@@ -273,10 +351,12 @@ void PathsDialog::OnEditChange(UINT code, int id, CWindow) noexcept
             break;
 
         case IDC_GS_TARGET:
+            if (_GSPlugin != (const char *) pfc::utf8FromWide(Text)) _GSModels.selected.reset();
             _GSPlugin = pfc::utf8FromWide(Text);
             break;
 
         case IDC_MT_TARGET:
+            if (_MTPlugin != (const char *) pfc::utf8FromWide(Text)) _MTModels.selected.reset();
             _MTPlugin = pfc::utf8FromWide(Text);
             break;
 
@@ -407,7 +487,10 @@ void PathsDialog::OnButtonClicked(UINT, int id, CWindow) noexcept
             pfc::string directory = file;
             directory.truncate_filename();
             if (::uGetOpenFileName(m_hWnd, "VST2 or CLAP|*.dll;*.clap", 0, "dll", "Choose GS instrument", directory, file, FALSE))
+            {
                 ::uSetDlgItemText(m_hWnd, IDC_GS_TARGET, file);
+                RefreshModels(IDC_GS_MODEL);
+            }
             break;
         }
 
@@ -417,7 +500,10 @@ void PathsDialog::OnButtonClicked(UINT, int id, CWindow) noexcept
             pfc::string directory = file;
             directory.truncate_filename();
             if (::uGetOpenFileName(m_hWnd, "VST2 or CLAP|*.dll;*.clap", 0, "dll", "Choose MT-32 instrument", directory, file, FALSE))
+            {
                 ::uSetDlgItemText(m_hWnd, IDC_MT_TARGET, file);
+                RefreshModels(IDC_MT_MODEL);
+            }
             break;
         }
 
@@ -559,10 +645,10 @@ bool PathsDialog::HasChanged() const noexcept
     if (_MT32PCM != CfgMT32PCM)
         return true;
 
-    if (_GSPlugin != CfgGSPlugin)
+    if (_GSPlugin != CfgGSPlugin || _GSModels.selected != CfgGSModel)
         return true;
 
-    if (_MTPlugin != CfgMTPlugin)
+    if (_MTPlugin != CfgMTPlugin || _MTModels.selected != CfgMTModel)
         return true;
 
     if (_MT32ROMDirectoryPath != CfgMT32ROMDirectoryPath)
@@ -596,7 +682,7 @@ void PathsDialog::OnChanged() const noexcept
 /// <summary>
 /// Updates the appearance of the dialog according to the values of the settings.
 /// </summary>
-void PathsDialog::UpdateDialog() const noexcept
+void PathsDialog::UpdateDialog() noexcept
 {
     ::uSetDlgItemText(m_hWnd, IDC_VSTi_PATH,              _VSTiPlugInDirectoryPath);
     ::uSetDlgItemText(m_hWnd, IDC_VSTi_XG_FILE_PATH,      _VSTiXGPlugInFilePath);
@@ -606,6 +692,8 @@ void PathsDialog::UpdateDialog() const noexcept
     ::uSetDlgItemText(m_hWnd, IDC_MT_PCM, _MT32PCM);
     ::uSetDlgItemText(m_hWnd, IDC_GS_TARGET, _GSPlugin);
     ::uSetDlgItemText(m_hWnd, IDC_MT_TARGET, _MTPlugin);
+    RefreshModels(IDC_GS_MODEL);
+    RefreshModels(IDC_MT_MODEL);
     ::uSetDlgItemText(m_hWnd, IDC_MT32EMU_FILE_PATH,      _MT32ROMDirectoryPath);
     ::uSetDlgItemText(m_hWnd, IDC_SECRET_SAUCE_PATH,      _SecretSauceDirectoryPath);
     ::uSetDlgItemText(m_hWnd, IDC_FLUIDSYNTH_PATH,        _FluidSynthDirectoryPath);

@@ -36,7 +36,7 @@ bool CLAPPlayer::Startup()
         if (!_Target.empty())
         {
             _RouteHost = std::make_shared<CLAP::Host>();
-            if (!_RouteHost->Load(_Target, 0))
+            if (!_RouteHost->Load(_Target, 0, _Model))
                 return;
         }
         auto PlugIn = (_RouteHost ? *_RouteHost : _CLAPHost).CreatePlugIn();
@@ -53,7 +53,8 @@ bool CLAPPlayer::Startup()
 
     if (!_PlugIn)
     {
-        _ErrorMessage = "Failed to initialize or activate the CLAP plug-in";
+        _ErrorMessage = _Model.empty() ? "Failed to initialize or activate the CLAP plug-in" :
+            "Cannot load the selected CLAP model. Check the model and ROMs in MIDI Player Paths.";
         return false;
     }
 

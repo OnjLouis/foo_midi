@@ -25,6 +25,7 @@
 #include "PreferencesFM.h"
 #include "KaraokeProcessor.h"
 #include "CLAPHost.h"
+#include "PluginRoute.h"
 #include "Exception.h"
 
 #include "Log.h"
@@ -470,7 +471,8 @@ void InputDecoder::decode_initialize(unsigned subSongIndex, unsigned flags, abor
 
             auto Player = new CLAPPlayer();
             if (_IsPlayerTypeOverriden)
-                Player->SetTarget(reinterpret_cast<const char8_t *>(Preset._PlugInFilePath.c_str()));
+                Player->SetTarget(reinterpret_cast<const char8_t *>(Preset._PlugInFilePath.c_str()),
+                    _IsMT32 ? CfgMTModel.get().c_str() : CfgGSModel.get().c_str());
             Player->SetMUVoiceMap(MUVoiceMap::FromConfig(CfgMUVoiceMap));
 
             _Player = Player;
@@ -1161,8 +1163,14 @@ void InputDecoder::OverridePlayerSelection(preset_t & preset, size_t subSongInde
     }
 
     pfc::string target;
-    if (_IsMT32) target = CfgMTPlugin;
-    else if (_IsGS) target = CfgGSPlugin;
+    const int route = _IsMT32 ? MTRoute() : _IsGS ? GSRoute() : PluginRoute::Default;
+    if (route == PluginRoute::Plugin)
+    {
+        if (_IsMT32) target = CfgMTPlugin;
+        else target = CfgGSPlugin;
+        if (target.is_empty())
+            throw pfc::exception("Choose the matching plug-in on the MIDI Player Paths page or select another output.");
+    }
     else if (_IsXG && CfgUseVSTiWithXG) target = CfgVSTiXGPlugInFilePath;
 
     if (!target.is_empty())
@@ -1177,12 +1185,12 @@ void InputDecoder::OverridePlayerSelection(preset_t & preset, size_t subSongInde
         _PlugInName = reinterpret_cast<const char *>(path.stem().u8string().c_str());
         preset._VSTiConfig.clear();
     }
-    else if (_IsMT32 && CfgUseMT32EmuWithMT32)
+    else if (_IsMT32 && route == PluginRoute::BuiltIn)
     {
         _PlayerType = PlayerType::MT32Emu;
         _IsPlayerTypeOverriden = true;
     }
-    else if (_IsGS && CfgUseSCWithGS && !CfgSecretSauceDirectoryPath.get().isEmpty())
+    else if (_IsGS && route == PluginRoute::BuiltIn && !CfgSecretSauceDirectoryPath.get().isEmpty())
     {
         _PlayerType = PlayerType::SecretSauce;
         _IsPlayerTypeOverriden = true;

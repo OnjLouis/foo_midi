@@ -778,9 +778,9 @@ void player_t::ResetPort(uint8_t portNumber, uint32_t time)
 
                 if (_MIDIFlavor != MIDIFlavor::XG || i != 9)
                 {
-                    SendEvent((uint32_t) ((0x20B0 + i) + (portNumber << 24)), time); // CC 32 Bank select LSB
+                    SendEvent(SoftwareFlavor::MapEvent(_MIDIFlavor, (uint32_t) ((0x20B0 + i) + (portNumber << 24))), time); // CC 32 Bank select LSB
                     SendEvent((uint32_t) ((0x00B0 + i) + (portNumber << 24) + (SoftwareFlavor::InitialBank(_MIDIFlavor, i) << 16)), time); // CC  0 Bank select MSB
-                    SendEvent((uint32_t) ((0x00C0 + i) + (portNumber << 24)), time); // Program Change 0
+                    SendEvent(SoftwareFlavor::MapEvent(_MIDIFlavor, (uint32_t) ((0x00C0 + i) + (portNumber << 24))), time); // Initial program
                 }
             }
             else
@@ -790,9 +790,9 @@ void player_t::ResetPort(uint8_t portNumber, uint32_t time)
 
                 if (_MIDIFlavor != MIDIFlavor::XG || i != 9)
                 {
-                    SendEvent((uint32_t) ((0x20B0 + i) + (portNumber << 24))); // CC 32 Bank select LSB
+                    SendEvent(SoftwareFlavor::MapEvent(_MIDIFlavor, (uint32_t) ((0x20B0 + i) + (portNumber << 24)))); // CC 32 Bank select LSB
                     SendEvent((uint32_t) ((0x00B0 + i) + (portNumber << 24) + (SoftwareFlavor::InitialBank(_MIDIFlavor, i) << 16))); // CC  0 Bank select MSB
-                    SendEvent((uint32_t) ((0x00C0 + i) + (portNumber << 24))); // Program Change 0
+                    SendEvent(SoftwareFlavor::MapEvent(_MIDIFlavor, (uint32_t) ((0x00C0 + i) + (portNumber << 24)))); // Initial program
                 }
             }
         }
@@ -805,13 +805,13 @@ void player_t::ResetPort(uint8_t portNumber, uint32_t time)
         {
             SendEvent((uint32_t) (0x0020B9 + (portNumber << 24)), time); // CC 32 Bank select LSB
             SendEvent((uint32_t) (0x7F00B9 + (portNumber << 24)), time); // CC  0 Bank select MSB. Selects Drum Kit in XG mode.
-            SendEvent((uint32_t) (0x0000C9 + (portNumber << 24)), time); // Program Change 0
+            SendEvent((uint32_t) (0x0000C9 + (portNumber << 24)), time); // Initial program
         }
         else
         {
             SendEvent((uint32_t) (0x0020B9 + (portNumber << 24))); // CC 32 Bank select LSB
             SendEvent((uint32_t) (0x7F00B9 + (portNumber << 24))); // CC  0 Bank select MSB. Selects Drum Kit in XG mode.
-            SendEvent((uint32_t) (0x0000C9 + (portNumber << 24))); // Program Change 0
+            SendEvent((uint32_t) (0x0000C9 + (portNumber << 24))); // Initial program
         }
     }
 

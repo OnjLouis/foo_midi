@@ -12,3 +12,7 @@ add_test(NAME clap-midi-input-routing COMMAND clap-midi-test)
 add_executable(flavor-test FlavorTest.cpp)
 target_compile_features(flavor-test PRIVATE cxx_std_17)
 add_test(NAME software-flavor COMMAND flavor-test)
+
+add_executable(route-test RouteTest.cpp)
+target_compile_features(route-test PRIVATE cxx_std_17)
+add_test(NAME plugin-routing COMMAND route-test)

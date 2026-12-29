@@ -23,7 +23,11 @@ namespace SoftwareFlavor
 
     constexpr uint32_t MapEvent(MIDIFlavor flavor, uint32_t data) noexcept
     {
-        if (flavor != MIDIFlavor::GS_MT32 || (data & 0xfff0u) != 0xb0 || (data & 15) == 9)
+        if (flavor != MIDIFlavor::GS_MT32) return data;
+        // Keep explicit variations, but remap the default map and standard kit.
+        if ((data & 0xffffu) == 0xc9) return data | 0x7f00u;
+        if ((data & 0x7ffff0u) == 0x20b0) return data | 0x10000u;
+        if ((data & 0xfff0u) != 0xb0 || (data & 15) == 9)
             return data;
         const auto bank = (data >> 16) & 127;
         if (bank != 0 && bank != 127) return data;
